@@ -17,6 +17,7 @@ import '../../constants/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/database.dart';
 import '../../services/tts_service.dart';
+import 'grid_fit.dart';
 
 class CommunicationGrid extends ConsumerStatefulWidget {
   final List<BoardCell> cells;
@@ -133,35 +134,40 @@ class _CommunicationGridState
       for (final c in widget.cells) '${c.rowIndex}_${c.colIndex}': c
     };
 
-    return GridView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      shrinkWrap: true,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: widget.gridColumns,
-        childAspectRatio: 1.0,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
+    return FittedGrid(
+      rows: widget.gridRows,
+      columns: widget.gridColumns,
+      spacing: 4,
+      child: GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: widget.gridColumns,
+          childAspectRatio: 1.0,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        itemCount: widget.gridRows * widget.gridColumns,
+        itemBuilder: (context, index) {
+          final row = index ~/ widget.gridColumns;
+          final col = index % widget.gridColumns;
+          final cell = cellMap['${row}_$col'];
+
+          if (cell == null || !cell.isVisible) {
+            return const SizedBox.shrink();
+          }
+
+          final isScanned = widget.accessMethod != 'touch' &&
+              _scanIndex < widget.cells.length &&
+              widget.cells[_scanIndex].id == cell.id;
+
+          return _CommunicationCell(
+            cell: cell,
+            isScanned: isScanned,
+            onTap: () => _handleCellTap(cell),
+          );
+        },
       ),
-      itemCount: widget.gridRows * widget.gridColumns,
-      itemBuilder: (context, index) {
-        final row = index ~/ widget.gridColumns;
-        final col = index % widget.gridColumns;
-        final cell = cellMap['${row}_$col'];
-
-        if (cell == null || !cell.isVisible) {
-          return const SizedBox.shrink();
-        }
-
-        final isScanned = widget.accessMethod != 'touch' &&
-            _scanIndex < widget.cells.length &&
-            widget.cells[_scanIndex].id == cell.id;
-
-        return _CommunicationCell(
-          cell: cell,
-          isScanned: isScanned,
-          onTap: () => _handleCellTap(cell),
-        );
-      },
     );
   }
 

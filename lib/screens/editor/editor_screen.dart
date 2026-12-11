@@ -15,6 +15,7 @@ import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
 import 'cell_editor_sheet.dart';
+import '../../widgets/grid/grid_fit.dart';
 
 class EditorScreen extends ConsumerStatefulWidget {
   final Board board;
@@ -189,26 +190,31 @@ class _EditableGrid extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: board.gridColumns,
-                childAspectRatio: 1.0,
-                crossAxisSpacing: 4,
-                mainAxisSpacing: 4,
+            child: FittedGrid(
+              rows: board.gridRows,
+              columns: board.gridColumns,
+              spacing: 4,
+              child: GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: board.gridColumns,
+                  childAspectRatio: 1.0,
+                  crossAxisSpacing: 4,
+                  mainAxisSpacing: 4,
+                ),
+                itemCount: board.gridRows * board.gridColumns,
+                itemBuilder: (context, index) {
+                  final row = index ~/ board.gridColumns;
+                  final col = index % board.gridColumns;
+                  return _EditableCell(
+                    cell: cellMap['${row}_$col'],
+                    row: row,
+                    col: col,
+                    board: board,
+                    db: db,
+                  );
+                },
               ),
-              itemCount: board.gridRows * board.gridColumns,
-              itemBuilder: (context, index) {
-                final row = index ~/ board.gridColumns;
-                final col = index % board.gridColumns;
-                return _EditableCell(
-                  cell: cellMap['${row}_$col'],
-                  row: row,
-                  col: col,
-                  board: board,
-                  db: db,
-                );
-              },
             ),
           ),
         ),
