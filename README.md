@@ -17,7 +17,7 @@
 
 Sprout exists because no child should be without a voice due to cost. Every feature is free. Always.
 
-> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.1.0 macOS build](https://github.com/sproutaac/app/releases/tag/v0.1.0) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. iPad, iPhone and Android test builds come in v0.2, and the App Store and Google Play launch is v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
+> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.1.1 macOS build](https://github.com/sproutaac/app/releases/tag/v0.1.1) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. iPad, iPhone and Android test builds come in v0.2, and the App Store and Google Play launch is v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
 
 ---
 
@@ -57,7 +57,7 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 
 | Version | Focus | What's in it |
 |---|---|---|
-| [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site |
+| [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
 | [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Tablets, phones and beta | iPad and iPhone (TestFlight), Android (Play testing), a tablet layout pass, a beta with families and SLPs, **local backup and restore**, the word prediction strip |
 | [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
@@ -153,7 +153,7 @@ assets/
 
 ## Testing
 
-**195 tests · all passing · 89% line coverage** (excluding generated code)
+**206 tests · all passing · 89% line coverage** (excluding generated code)
 
 Run the full suite:
 

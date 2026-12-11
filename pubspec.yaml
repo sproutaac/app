@@ -1,6 +1,6 @@
 name: sprout_aac
 description: A free, open-source AAC app for children with autism, cerebral palsy, and developmental delays.
-version: 0.1.0+1
+version: 0.1.1+2
 publish_to: none
 
 environment:
