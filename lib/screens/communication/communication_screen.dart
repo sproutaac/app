@@ -19,7 +19,17 @@ import '../editor/editor_screen.dart';
 
 class CommunicationScreen extends ConsumerStatefulWidget {
   final ChildProfile profile;
-  const CommunicationScreen({super.key, required this.profile});
+
+  /// The prediction strip ships in v0.2 with a per-profile setting (#19).
+  /// Until then it stays hidden while the model keeps learning from taps.
+  /// When shown, it always takes the same height, so the grid never moves.
+  final bool showPredictions;
+
+  const CommunicationScreen({
+    super.key,
+    required this.profile,
+    this.showPredictions = false,
+  });
 
   @override
   ConsumerState<CommunicationScreen> createState() =>
@@ -129,13 +139,18 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
               },
             ),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-            if (_lastLabel != null)
-              _PredictionStrip(
-                key: ValueKey(_lastLabel),
-                lastLabel: _lastLabel!,
-                childId: widget.profile.id,
-                db: db,
-                onTap: _onPredictionTapped,
+            if (widget.showPredictions)
+              SizedBox(
+                height: _PredictionStrip.height,
+                child: _lastLabel == null
+                    ? null
+                    : _PredictionStrip(
+                        key: ValueKey(_lastLabel),
+                        lastLabel: _lastLabel!,
+                        childId: widget.profile.id,
+                        db: db,
+                        onTap: _onPredictionTapped,
+                      ),
               ),
             Expanded(child: _buildGrid(db)),
           ],
@@ -188,6 +203,8 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
 // Keyed on lastLabel so it re-fetches whenever the preceding word changes.
 
 class _PredictionStrip extends StatefulWidget {
+  static const double height = 44;
+
   final String lastLabel;
   final int childId;
   final AppDatabase db;
@@ -223,7 +240,7 @@ class _PredictionStripState extends State<_PredictionStrip> {
         if (predictions.isEmpty) return const SizedBox.shrink();
 
         return Container(
-          height: 44,
+          height: _PredictionStrip.height,
           color: AppColors.surface,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,

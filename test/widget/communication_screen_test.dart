@@ -13,11 +13,13 @@ Widget _wrap({
   required AppDatabase db,
   required MockTtsService tts,
   required MockSymbolService symbols,
+  bool showPredictions = false,
 }) =>
     ProviderScope(
       overrides: allOverrides(db: db, symbols: symbols, tts: tts),
       child: MaterialApp(
-        home: CommunicationScreen(profile: profile),
+        home: CommunicationScreen(
+            profile: profile, showPredictions: showPredictions),
       ),
     );
 
@@ -266,8 +268,12 @@ void main() {
     // Seed the bigram model: after 'more', suggest 'please'
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
-    await tester.pumpWidget(
-        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpWidget(_wrap(
+        profile: profile,
+        db: db,
+        tts: tts,
+        symbols: symbols,
+        showPredictions: true));
     await tester.pumpAndSettle();
 
     // Tap 'more' to set _lastLabel and trigger prediction strip
@@ -286,8 +292,12 @@ void main() {
       (tester) async {
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
-    await tester.pumpWidget(
-        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpWidget(_wrap(
+        profile: profile,
+        db: db,
+        tts: tts,
+        symbols: symbols,
+        showPredictions: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('more'));
@@ -377,8 +387,12 @@ void main() {
     await db.updatePredictionWeight(profile.id, 'more', 'please');
     await db.updatePredictionWeight(profile.id, 'more', 'help');
 
-    await tester.pumpWidget(
-        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpWidget(_wrap(
+        profile: profile,
+        db: db,
+        tts: tts,
+        symbols: symbols,
+        showPredictions: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('more'));
@@ -389,6 +403,51 @@ void main() {
     // Both predictions render (separator fired between them)
     expect(find.text('please'), findsOneWidget);
     expect(find.text('help'), findsOneWidget);
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('prediction strip is hidden by default until #19 ships it',
+      (tester) async {
+    await db.updatePredictionWeight(profile.id, 'more', 'please');
+
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('more'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('please'), findsNothing);
+    // The model still learns from taps while the strip is hidden
+    expect(await db.getPredictions(profile.id, 'more'), contains('please'));
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('grid does not move when predictions appear (motor planning)',
+      (tester) async {
+    await db.updatePredictionWeight(profile.id, 'more', 'please');
+
+    await tester.pumpWidget(_wrap(
+        profile: profile,
+        db: db,
+        tts: tts,
+        symbols: symbols,
+        showPredictions: true));
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.text('more'));
+
+    await tester.tap(find.text('more'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('please'), findsOneWidget);
+
+    // 'more' is now also in the sentence bar; the grid cell is the last match
+    expect(tester.getTopLeft(find.text('more').last), before);
 
     await _driftFlush(tester);
   });
