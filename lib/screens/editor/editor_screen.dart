@@ -37,16 +37,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPin());
   }
 
-  static const _storage = FlutterSecureStorage();
+  // macOS: the data-protection keychain (the plugin's default) needs a signed
+  // keychain-access-groups entitlement; without it every write fails with
+  // errSecMissingEntitlement and the editor never unlocked. The login keychain
+  // works in the sandbox as-is. No effect on iOS/Android.
+  static const _storage = FlutterSecureStorage(
+    mOptions: MacOsOptions(useDataProtectionKeyChain: false),
+  );
   static const _pinKey = 'editor_pin';
 
   Future<void> _checkPin() async {
-    final stored = await _storage.read(key: _pinKey);
-    if (!mounted) return;
-
-    final ok = stored == null
-        ? await _showSetPin()
-        : await _showVerifyPin(stored);
+    bool ok;
+    try {
+      final stored = await _storage.read(key: _pinKey);
+      if (!mounted) return;
+      ok = stored == null
+          ? await _showSetPin()
+          : await _showVerifyPin(stored);
+    } catch (_) {
+      // Secure storage failed. Fail closed (no editing without a PIN), but
+      // say why and leave, instead of sitting on a blank screen.
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+        content: Text("Couldn't save the edit PIN on this device."),
+      ));
+      ok = false;
+    }
 
     if (ok && mounted) {
       setState(() => _unlocked = true);
