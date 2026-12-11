@@ -67,7 +67,7 @@
     {
       "id": "btn-want",
       "label": "want",
-      "vocalization": "I want",
+      "vocalization": "want",
       "image_id": "img-want",
       "background_color": "rgb(124, 179, 66)",
       "border_color": "rgb(85, 139, 47)",
@@ -76,7 +76,7 @@
     {
       "id": "btn-like",
       "label": "like",
-      "vocalization": "I like",
+      "vocalization": "like",
       "image_id": "img-like",
       "background_color": "rgb(124, 179, 66)",
       "border_color": "rgb(85, 139, 47)",
@@ -103,7 +103,7 @@
     {
       "id": "btn-dont",
       "label": "don't",
-      "vocalization": "I don't",
+      "vocalization": "don't",
       "image_id": "img-dont",
       "background_color": "rgb(229, 57, 53)",
       "border_color": "rgb(183, 28, 28)",
@@ -112,7 +112,7 @@
     {
       "id": "btn-have",
       "label": "have",
-      "vocalization": "I have",
+      "vocalization": "have",
       "image_id": "img-have",
       "background_color": "rgb(124, 179, 66)",
       "border_color": "rgb(85, 139, 47)",
