@@ -37,6 +37,38 @@ void main() {
     expect(find.text('main screen'), findsNothing);
   });
 
+  testWidgets(
+      'switches to the child after onboarding completes and the provider is '
+      'invalidated (the "Open the board" button)', (tester) async {
+    // Same override main() uses: started before onboarding was complete
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          onboardingCompleteProvider
+              .overrideWith(onboardingCompleteSeededWith(false)),
+        ],
+        child: const MaterialApp(
+          home: OnboardingGate(child: Text('main screen')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Let's go"), findsOneWidget);
+
+    // The last step saves completion, then the button invalidates the provider
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(OnboardingGate)));
+    await tester.runAsync(() async {
+      await container.read(onboardingProvider.notifier).complete();
+    });
+    container.invalidate(onboardingCompleteProvider);
+    await tester.runAsync(() => container.read(onboardingCompleteProvider.future));
+    await tester.pumpAndSettle();
+
+    expect(find.text('main screen'), findsOneWidget);
+    expect(find.text("Let's go"), findsNothing);
+  });
+
   testWidgets('fails open — shows child when provider throws', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

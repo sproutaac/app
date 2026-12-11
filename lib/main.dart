@@ -43,9 +43,10 @@ void main() async {
   runApp(
     ProviderScope(
       overrides: [
-        // Pre-populate with the value we already have so the gate
-        // never shows a loading frame.
-        onboardingCompleteProvider.overrideWith((_) => onboardingDone),
+        // Pre-populate with the value we already have so the gate never
+        // shows a loading frame; later rebuilds re-read SharedPreferences.
+        onboardingCompleteProvider
+            .overrideWith(onboardingCompleteSeededWith(onboardingDone)),
       ],
       child: const SproutApp(),
     ),

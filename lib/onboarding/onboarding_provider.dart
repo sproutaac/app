@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -171,3 +173,24 @@ final onboardingCompleteProvider = FutureProvider<bool>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   return prefs.getBool('onboarding_complete') ?? false;
 });
+
+/// Override for [onboardingCompleteProvider] used by `main()`.
+///
+/// The first build answers with [startupValue], read before `runApp`, so the
+/// gate never shows a loading frame. Every rebuild after that reads
+/// SharedPreferences again. That matters when the last onboarding step calls
+/// `ref.invalidate(onboardingCompleteProvider)`: overriding with a constant
+/// would hand back the startup value (`false`) and leave the family stuck on
+/// the "board is ready" screen.
+FutureOr<bool> Function(Ref<AsyncValue<bool>>) onboardingCompleteSeededWith(
+    bool startupValue) {
+  var useStartupValue = true;
+  return (ref) {
+    if (useStartupValue) {
+      useStartupValue = false;
+      return startupValue;
+    }
+    return SharedPreferences.getInstance()
+        .then((prefs) => prefs.getBool('onboarding_complete') ?? false);
+  };
+}
