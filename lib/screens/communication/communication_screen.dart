@@ -429,7 +429,7 @@ class _NoBoard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Tap the ✏️ edit button above to add symbols.',
+              'Tap the pencil button above to add symbols.',
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey.shade500,

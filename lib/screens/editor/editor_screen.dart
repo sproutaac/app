@@ -105,13 +105,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         foregroundColor: AppColors.editModeBannerText,
         iconTheme:
             const IconThemeData(color: AppColors.editModeBannerText),
-        title: const Text(
-          '✏️ Edit Mode',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: AppColors.editModeBannerText,
-          ),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.edit_outlined,
+                size: 20, color: AppColors.editModeBannerText),
+            SizedBox(width: 8),
+            Text(
+              'Edit Mode',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: AppColors.editModeBannerText,
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(

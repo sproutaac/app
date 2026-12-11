@@ -375,7 +375,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400)); // route animation + PIN dialog
 
-    expect(find.text('✏️ Edit Mode'), findsOneWidget);
+    expect(find.text('Edit Mode'), findsOneWidget);
     await _driftFlush(tester);
   });
 
