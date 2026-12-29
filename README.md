@@ -53,6 +53,7 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 
 ### v0.2 — in progress
 - [x] Local backup and restore ([#18](https://github.com/sproutaac/app/issues/18)): Edit Mode's menu saves everything (profiles, boards and cell positions, voice and access settings, photos, word-prediction data) to one `.sprout` file through the share sheet (a save dialog on the Mac). Restore previews the file, then replaces what's on the device or adds its profiles alongside; a new device can restore from the welcome screen. The file is versioned and also holds each board in Open Board Format. It never includes the caregiver PIN, and it only goes where the family sends it.
+- [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
 
 ## Roadmap
 
@@ -184,6 +185,7 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - `symbol_service_test.dart` — ARASAAC API, disk cache, offline fallback; Dio is mocked
 - `onboarding_provider_test.dart` — `OnboardingNotifier` state transitions, `AgeRange`, `StarterTemplate`
 - `aac_symbol_test.dart` — `AacSymbol` JSON serialisation and `fromArasaacJson` parsing
+- `migration_test.dart` — a real schema version 1 database file upgraded to version 2: the new prediction setting arrives off and every row is kept
 - `backup_service_test.dart` — backup → restore round trips across two databases covering every table (ids, cell positions, navigation links, photos), Add mode id remapping, rejected files (not a zip, wrong format, newer version, damaged, paths outside `images/`), a failed restore changing nothing, and the OBF copy
 
 **Widget tests** render complete screens in a headless Flutter environment with Riverpod providers overridden by in-memory fakes:
@@ -195,7 +197,8 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - `tts_service_test.dart` — `TtsService` platform channel interactions
 - `symbol_picker_test.dart` — search states: spinner, no results, results, selection, offline error
 - `onboarding_test.dart` — `OnboardingGate` gating logic (complete, not complete, error, loading)
-- `backup_flow_test.dart` — Edit Mode backup reminder and menu, cancelled shares, restore preview, Replace confirmation, bad files, and restoring on a new device from the welcome screen
+- `communication_screen_test.dart` also covers the prediction strip: suggestions after a tap, tapping one (spoken like its button, learned, counted), screen-reader labels, the strip keeping its height before the first word, the live on/off switch, and what the model does and doesn't learn
+- `backup_flow_test.dart` — Edit Mode's word predictions switch, backup reminder and menu, cancelled shares, restore preview, Replace confirmation, bad files, and restoring on a new device from the welcome screen
 - `onboarding_steps_test.dart` — all five onboarding steps + shared UI components (`OnboardingStepShell`, `OnboardingHeading`, `OnboardingContinueButton`); covers `step_profile`, `step_template`, `step_personalize`, `step_done`, `onboarding_widgets`
 
 **Notable decisions:**

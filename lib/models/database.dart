@@ -31,6 +31,10 @@ class ChildProfiles extends Table {
       text().withDefault(const Constant('touch'))();
   IntColumn get scanSpeedMs =>
       integer().withDefault(const Constant(1500))();
+  // The row of suggested next words above the board (#19). Off until a
+  // caregiver turns it on in Edit Mode. Added in schema version 2.
+  BoolColumn get showPredictions =>
+      boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt =>
@@ -144,7 +148,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2 (#19): per-profile prediction strip setting
+          if (from < 2) {
+            await m.addColumn(childProfiles, childProfiles.showPredictions);
+          }
+        },
+      );
 
   // ── Child Profiles ─────────────────────────────────────────
 
@@ -159,6 +174,15 @@ class AppDatabase extends _$AppDatabase {
 
   Future<bool> updateProfile(ChildProfile profile) =>
       update(childProfiles).replace(profile);
+
+  Stream<ChildProfile?> watchProfile(int id) =>
+      (select(childProfiles)..where((p) => p.id.equals(id)))
+          .watchSingleOrNull();
+
+  Future<void> setShowPredictions(int profileId, bool show) =>
+      (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
+          ChildProfilesCompanion(
+              showPredictions: Value(show), updatedAt: Value(DateTime.now())));
 
   // ── Boards ─────────────────────────────────────────────────
 

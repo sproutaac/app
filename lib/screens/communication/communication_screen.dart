@@ -8,6 +8,8 @@
 //   • Grid fills available space — cells sized by constraints
 // ============================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/app_theme.dart';
@@ -20,16 +22,7 @@ import '../editor/editor_screen.dart';
 class CommunicationScreen extends ConsumerStatefulWidget {
   final ChildProfile profile;
 
-  /// The prediction strip ships in v0.2 with a per-profile setting (#19).
-  /// Until then it stays hidden while the model keeps learning from taps.
-  /// When shown, it always takes the same height, so the grid never moves.
-  final bool showPredictions;
-
-  const CommunicationScreen({
-    super.key,
-    required this.profile,
-    this.showPredictions = false,
-  });
+  const CommunicationScreen({super.key, required this.profile});
 
   @override
   ConsumerState<CommunicationScreen> createState() =>
@@ -40,14 +33,43 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
   final List<String> _words = [];
   Board? _homeBoard;
   bool _loading = true;
-  // The last spoken word — drives word prediction strip.
+  // The last word said (its label): what predictions follow, and the first
+  // half of the next word pair the model learns.
   String? _lastLabel;
+
+  // The prediction strip (#19): a per-profile setting from Edit Mode,
+  // followed live so it changes as soon as the caregiver comes back.
+  late bool _showPredictions = widget.profile.showPredictions;
+  StreamSubscription<ChildProfile?>? _profileSub;
+
+  // The board's cells, so a suggested word speaks like its button would
+  List<BoardCell> _cells = const [];
 
   @override
   void initState() {
     super.initState();
     _loadBoard();
     _initTts();
+    _profileSub =
+        ref.read(dbProvider).watchProfile(widget.profile.id).listen((p) {
+      if (p != null && p.showPredictions != _showPredictions && mounted) {
+        setState(() => _showPredictions = p.showPredictions);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _profileSub?.cancel();
+    super.dispose();
+  }
+
+  /// Teaches the model that [word] followed the previous word.
+  void _learn(String word) {
+    final prev = _lastLabel;
+    if (prev != null) {
+      ref.read(dbProvider).updatePredictionWeight(widget.profile.id, prev, word);
+    }
   }
 
   Future<void> _loadBoard() async {
@@ -74,6 +96,7 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
     setState(() {
       switch (cell.actionType) {
         case 'speak':
+          _learn(cell.label);
           _words.add(cell.speakText ?? cell.label);
           _lastLabel = cell.label;
         case 'backspace':
@@ -87,17 +110,21 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
   }
 
   Future<void> _onPredictionTapped(String word) async {
-    final prev = _lastLabel;
+    // Say it the way its button would ("want" can say "I want")
+    final cell = _cells
+        .where((c) => c.label == word && c.actionType == 'speak')
+        .firstOrNull;
+    final spoken = cell?.speakText ?? word;
+    _learn(word);
     setState(() {
-      _words.add(word);
+      _words.add(spoken);
       _lastLabel = word;
     });
     final db = ref.read(dbProvider);
-    final tts = ref.read(ttsServiceProvider);
-    await tts.speak(word);
-    if (prev != null) {
-      await db.updatePredictionWeight(widget.profile.id, prev, word);
+    if (cell != null) {
+      await db.recordTap(widget.profile.id, cell.id, cell.label);
     }
+    await ref.read(ttsServiceProvider).speak(spoken);
   }
 
   Future<void> _speakAll() async {
@@ -139,13 +166,17 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
               },
             ),
             const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-            if (widget.showPredictions)
-              SizedBox(
+            // Always the same height while on, with or without words, so
+            // the grid never moves (motor planning)
+            if (_showPredictions)
+              Container(
+                key: const Key('prediction-strip'),
                 height: _PredictionStrip.height,
+                color: AppColors.surface,
                 child: _lastLabel == null
                     ? null
                     : _PredictionStrip(
-                        key: ValueKey(_lastLabel),
+                        key: ValueKey('${_lastLabel}_${_words.length}'),
                         lastLabel: _lastLabel!,
                         childId: widget.profile.id,
                         db: db,
@@ -176,6 +207,7 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
         }
 
         final cells = snapshot.data!;
+        _cells = cells;
         if (cells.isEmpty) {
           return _NoBoard(name: widget.profile.name, hasBoard: true);
         }
@@ -203,7 +235,7 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
 // Keyed on lastLabel so it re-fetches whenever the preceding word changes.
 
 class _PredictionStrip extends StatefulWidget {
-  static const double height = 44;
+  static const double height = 60;
 
   final String lastLabel;
   final int childId;
@@ -239,41 +271,48 @@ class _PredictionStripState extends State<_PredictionStrip> {
         final predictions = snapshot.data ?? [];
         if (predictions.isEmpty) return const SizedBox.shrink();
 
-        return Container(
-          height: _PredictionStrip.height,
-          color: AppColors.surface,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            itemCount: predictions.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final word = predictions[i];
-              return InkWell(
-                onTap: () => widget.onTap(word),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: AppColors.primaryLight, width: 1.5),
-                  ),
-                  child: Text(
-                    word,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+        // Large, well-spaced targets: children with motor differences use this
+        return ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          itemCount: predictions.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, i) {
+            final word = predictions[i];
+            return Semantics(
+              button: true,
+              label: 'Suggested word: $word',
+              excludeSemantics: true,
+              child: Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: const BorderSide(color: AppColors.green, width: 2),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => widget.onTap(word),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 72),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          word,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
     );

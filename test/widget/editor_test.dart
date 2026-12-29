@@ -71,6 +71,11 @@ void main() {
       expect(find.text('Edit Mode'), findsOneWidget);
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
+
+      // Edit Mode follows the profile live (#19); unmount here so Drift's
+      // stream-close timer fires inside the test
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('Done button pops EditorScreen back to the caller',
@@ -774,5 +779,6 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
       await driftFlush(tester);
     });
+
   });
 }

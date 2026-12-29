@@ -33,6 +33,7 @@ Future<({int alex, int home, int food})> seed(AppDatabase db) async {
     voicePitch: const Value(1.2),
     accessMethod: const Value('switch_single'),
     scanSpeedMs: const Value(2000),
+    showPredictions: const Value(true),
   ));
   await db.insertProfile(ChildProfilesCompanion.insert(name: 'Sam'));
 
@@ -214,6 +215,7 @@ void main() {
       final restored = profiles.firstWhere((p) => p.name == 'Alex (restored)');
       expect(restored.id, isNot(ids.alex));
       expect(restored.scanSpeedMs, 2000);
+      expect(restored.showPredictions, isTrue);
 
       final boards = await b.select(b.boards).get();
       final home = boards.firstWhere((x) => x.name == 'Home');
@@ -279,6 +281,30 @@ void main() {
                     '{"format":"sprout-backup","version":${backupVersion + 1}}'
               })),
           message(contains('newer version of Sprout')));
+    });
+
+    test('reads a version 1 backup, from before the prediction setting',
+        () {
+      final bytes = zip({
+        'sprout.json': jsonEncode({
+          'format': 'sprout-backup',
+          'version': 1,
+          'createdAt': '2026-12-29T00:00:00Z',
+          'tables': {
+            'childProfiles': [
+              {
+                'id': 1, 'name': 'Alex', 'avatarPath': null, 'gridColumns': 3,
+                'gridRows': 3, 'voiceIdentifier': null, 'voiceRate': 0.5,
+                'voicePitch': 1.0, 'voiceVolume': 1.0, 'accessMethod': 'touch',
+                'scanSpeedMs': 1500, 'createdAt': 0, 'updatedAt': 0,
+              }
+            ],
+          },
+        }),
+      });
+      final profile = svc.read(bytes).profiles.single;
+      expect(profile.name, 'Alex');
+      expect(profile.showPredictions, isFalse);
     });
 
     test('calls a malformed backup damaged', () {

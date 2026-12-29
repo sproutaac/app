@@ -7,6 +7,8 @@
 // opens a CellEditorSheet on tap.
 // ============================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -22,8 +24,7 @@ class EditorScreen extends ConsumerStatefulWidget {
   final Board board;
   final ChildProfile profile;
 
-  const EditorScreen(
-      {super.key, required this.board, required this.profile});
+  const EditorScreen({super.key, required this.board, required this.profile});
 
   @override
   ConsumerState<EditorScreen> createState() => _EditorScreenState();
@@ -32,11 +33,27 @@ class EditorScreen extends ConsumerStatefulWidget {
 class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool _unlocked = false;
 
+  // This profile's prediction strip setting (#19), kept current for the menu
+  late bool _showPredictions = widget.profile.showPredictions;
+  StreamSubscription<ChildProfile?>? _profileSub;
+
   @override
   void initState() {
     super.initState();
     // Run after first frame so context is ready for dialogs.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPin());
+    _profileSub =
+        ref.read(dbProvider).watchProfile(widget.profile.id).listen((p) {
+      if (p != null && mounted) {
+        setState(() => _showPredictions = p.showPredictions);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _profileSub?.cancel();
+    super.dispose();
   }
 
   // macOS: the data-protection keychain (the plugin's default) needs a signed
@@ -53,9 +70,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     try {
       final stored = await _storage.read(key: _pinKey);
       if (!mounted) return;
-      ok = stored == null
-          ? await _showSetPin()
-          : await _showVerifyPin(stored);
+      ok = stored == null ? await _showSetPin() : await _showVerifyPin(stored);
     } catch (_) {
       // Secure storage failed. Fail closed (no editing without a PIN), but
       // say why and leave, instead of sitting on a blank screen.
@@ -104,8 +119,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.editModeBanner,
         foregroundColor: AppColors.editModeBannerText,
-        iconTheme:
-            const IconThemeData(color: AppColors.editModeBannerText),
+        iconTheme: const IconThemeData(color: AppColors.editModeBannerText),
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -125,21 +139,30 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         actions: [
           if (_unlocked)
             PopupMenuButton<String>(
-              tooltip: 'Backup and restore',
+              tooltip: 'More options',
               icon: const Icon(Icons.more_vert,
                   color: AppColors.editModeBannerText),
               onSelected: (choice) async {
-                if (choice == 'backup') {
+                if (choice == 'predictions') {
+                  await ref
+                      .read(dbProvider)
+                      .setShowPredictions(widget.profile.id, !_showPredictions);
+                } else if (choice == 'backup') {
                   await runBackup(context, ref,
                       origin: backupOriginOf(context));
-                } else if (await runRestore(context, ref) &&
-                    context.mounted) {
+                } else if (await runRestore(context, ref) && context.mounted) {
                   // This board may be gone now: back to the profiles
                   Navigator.of(context).popUntil((r) => r.isFirst);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: 'predictions',
+                  checked: _showPredictions,
+                  child: Text('Word predictions for ${widget.profile.name}'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
                   value: 'backup',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -150,7 +173,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     ],
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'restore',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -231,8 +254,7 @@ class _EditableGrid extends StatelessWidget {
         Container(
           width: double.infinity,
           color: AppColors.editModeBanner,
-          padding:
-              const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
           child: const Text(
             'Tap a cell to edit · Tap empty slots to add',
             textAlign: TextAlign.center,
@@ -360,7 +382,7 @@ class _EditableCell extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha:0.12),
+                  color: Colors.black.withValues(alpha: 0.12),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
@@ -379,13 +401,13 @@ class _EditableCell extends StatelessWidget {
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => Icon(
                               Icons.image_outlined,
-                              color: textColor.withValues(alpha:0.5),
+                              color: textColor.withValues(alpha: 0.5),
                               size: 28,
                             ),
                           )
                         : Icon(
                             Icons.image_outlined,
-                            color: textColor.withValues(alpha:0.4),
+                            color: textColor.withValues(alpha: 0.4),
                             size: 28,
                           ),
                   ),
@@ -416,7 +438,7 @@ class _EditableCell extends StatelessWidget {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha:0.85),
+                color: Colors.white.withValues(alpha: 0.85),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.edit, size: 12, color: Colors.black54),
@@ -503,8 +525,7 @@ class _SetPinDialogState extends State<_SetPinDialog> {
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(_error!,
-                style:
-                    const TextStyle(color: Colors.red, fontSize: 13)),
+                style: const TextStyle(color: Colors.red, fontSize: 13)),
           ],
         ],
       ),

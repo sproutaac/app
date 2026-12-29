@@ -54,9 +54,6 @@ class _CommunicationGridState
   int _scanIndex = 0;
   bool _isScanning = false;
 
-  // Last tapped label for prediction context
-  String? _lastLabel;
-
   @override
   void initState() {
     super.initState();
@@ -91,15 +88,8 @@ class _CommunicationGridState
       cell.label,
     );
 
-    // Update bigram prediction weights
-    if (_lastLabel != null) {
-      await widget.db.updatePredictionWeight(
-        widget.childId,
-        _lastLabel!,
-        cell.label,
-      );
-    }
-    _lastLabel = cell.label;
+    // The word-pair model is trained by CommunicationScreen, which also sees
+    // taps on the prediction strip and only counts spoken words (#19)
 
     if (!mounted) return;
 
@@ -119,7 +109,6 @@ class _CommunicationGridState
         if (Navigator.canPop(context)) Navigator.pop(context);
 
       case 'clear':
-        _lastLabel = null;
         widget.onCellTapped?.call(cell);
 
       case 'backspace':

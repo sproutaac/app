@@ -34,7 +34,9 @@ const backupFormat = 'sprout-backup';
 
 /// Bump when the shape of sprout.json changes, and teach [_upgrade] to read
 /// the old shape.
-const backupVersion = 1;
+///   1 — first version (#18)
+///   2 — profiles gain `showPredictions` (#19)
+const backupVersion = 2;
 
 const backupExtension = 'sprout';
 
@@ -250,10 +252,17 @@ class BackupService {
     }
   }
 
-  /// Converts an older sprout.json to the current shape. Version 1 is the
-  /// first, so there is nothing to convert yet.
-  Map<String, dynamic> _upgrade(Map<String, dynamic> data, int version) =>
-      data;
+  /// Converts an older sprout.json to the current shape, one version at a
+  /// time, filling new columns with their defaults.
+  Map<String, dynamic> _upgrade(Map<String, dynamic> data, int version) {
+    final tables = data['tables'] as Map<String, dynamic>? ?? {};
+    if (version < 2) {
+      for (final row in (tables['childProfiles'] as List? ?? const [])) {
+        (row as Map<String, dynamic>).putIfAbsent('showPredictions', () => false);
+      }
+    }
+    return data;
+  }
 
   // ── Restore ────────────────────────────────────────────────
 

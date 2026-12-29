@@ -132,7 +132,7 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String item) async {
-    await tester.tap(find.byTooltip('Backup and restore'));
+    await tester.tap(find.byTooltip('More options'));
     await tester.pump(); // the menu ignores taps until it has opened
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text(item));
@@ -234,6 +234,29 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
     await settle(tester);
     expect(find.text('Edit Mode'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('Edit Mode menu turns word predictions on and off (#19)',
+      (tester) async {
+    await openEditor(tester);
+    Future<bool> stored() async => (await tester.runAsync(() async =>
+        (await db.getAllProfiles()).first.showPredictions))!;
+
+    expect(await stored(), isFalse);
+    await choose(tester, 'Word predictions for Alex');
+    expect(await stored(), isTrue);
+
+    // The menu shows it checked now; choosing it again turns it off
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final item = tester.widget<CheckedPopupMenuItem<String>>(
+        find.byType(CheckedPopupMenuItem<String>));
+    expect(item.checked, isTrue);
+    await tester.tap(find.text('Word predictions for Alex'));
+    await settle(tester);
+    expect(await stored(), isFalse);
     await finish(tester);
   });
 

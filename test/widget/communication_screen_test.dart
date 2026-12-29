@@ -13,15 +13,19 @@ Widget _wrap({
   required AppDatabase db,
   required MockTtsService tts,
   required MockSymbolService symbols,
-  bool showPredictions = false,
 }) =>
     ProviderScope(
       overrides: allOverrides(db: db, symbols: symbols, tts: tts),
       child: MaterialApp(
-        home: CommunicationScreen(
-            profile: profile, showPredictions: showPredictions),
+        home: CommunicationScreen(profile: profile),
       ),
     );
+
+/// Turns the prediction strip on for [profile], as Edit Mode does (#19).
+Future<ChildProfile> _predictionsOn(AppDatabase db, ChildProfile profile) async {
+  await db.setShowPredictions(profile.id, true);
+  return (await db.getAllProfiles()).firstWhere((p) => p.id == profile.id);
+}
 
 // Flush the zero-duration timer that Drift's StreamQueryStore.markAsClosed
 // schedules when a StreamBuilder is unmounted. Must run inside the test body
@@ -265,6 +269,7 @@ void main() {
 
   testWidgets('prediction strip shows words after seeding prediction data',
       (tester) async {
+    profile = await _predictionsOn(db, profile);
     // Seed the bigram model: after 'more', suggest 'please'
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
@@ -272,8 +277,7 @@ void main() {
         profile: profile,
         db: db,
         tts: tts,
-        symbols: symbols,
-        showPredictions: true));
+        symbols: symbols));
     await tester.pumpAndSettle();
 
     // Tap 'more' to set _lastLabel and trigger prediction strip
@@ -290,14 +294,14 @@ void main() {
 
   testWidgets('tapping a prediction chip speaks the word and adds it to sentence',
       (tester) async {
+    profile = await _predictionsOn(db, profile);
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
     await tester.pumpWidget(_wrap(
         profile: profile,
         db: db,
         tts: tts,
-        symbols: symbols,
-        showPredictions: true));
+        symbols: symbols));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('more'));
@@ -382,6 +386,7 @@ void main() {
   testWidgets(
       'prediction strip with two predictions fires separatorBuilder',
       (tester) async {
+    profile = await _predictionsOn(db, profile);
     // Seed two bigram weights so getPredictions returns 2 results.
     // The ListView.separated separatorBuilder (line 233) only fires when count >= 2.
     await db.updatePredictionWeight(profile.id, 'more', 'please');
@@ -391,8 +396,7 @@ void main() {
         profile: profile,
         db: db,
         tts: tts,
-        symbols: symbols,
-        showPredictions: true));
+        symbols: symbols));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('more'));
@@ -407,7 +411,7 @@ void main() {
     await _driftFlush(tester);
   });
 
-  testWidgets('prediction strip is hidden by default until #19 ships it',
+  testWidgets('prediction strip is off until a caregiver turns it on',
       (tester) async {
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
@@ -429,14 +433,14 @@ void main() {
 
   testWidgets('grid does not move when predictions appear (motor planning)',
       (tester) async {
+    profile = await _predictionsOn(db, profile);
     await db.updatePredictionWeight(profile.id, 'more', 'please');
 
     await tester.pumpWidget(_wrap(
         profile: profile,
         db: db,
         tts: tts,
-        symbols: symbols,
-        showPredictions: true));
+        symbols: symbols));
     await tester.pumpAndSettle();
     final before = tester.getTopLeft(find.text('more'));
 
@@ -448,6 +452,159 @@ void main() {
 
     // 'more' is now also in the sentence bar; the grid cell is the last match
     expect(tester.getTopLeft(find.text('more').last), before);
+
+    await _driftFlush(tester);
+  });
+
+  Future<void> addCell(String label,
+      {int row = 1, int col = 0, String action = 'speak', String? speak}) async {
+    final board = (await db.select(db.boards).get()).first;
+    await db.upsertCell(BoardCellsCompanion.insert(
+      boardId: board.id,
+      rowIndex: row,
+      colIndex: col,
+      label: label,
+      actionType: Value(action),
+      speakText: Value(speak),
+    ));
+  }
+
+  Future<void> tapAndLoad(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text).last);
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('spoken words teach the model which word follows which',
+      (tester) async {
+    await addCell('go');
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tapAndLoad(tester, 'more');
+    await tapAndLoad(tester, 'go');
+    expect(await db.getPredictions(profile.id, 'more'), ['go']);
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('backspace and clear taps are not learned as words',
+      (tester) async {
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tapAndLoad(tester, 'more');
+    await tapAndLoad(tester, '⌫');
+    await tapAndLoad(tester, 'clear');
+    await tapAndLoad(tester, 'more');
+    expect(await db.getPredictions(profile.id, 'more'), isEmpty);
+    expect(await db.getPredictions(profile.id, '⌫'), isEmpty);
+    expect(await db.getPredictions(profile.id, 'clear'), isEmpty,
+        reason: 'clear starts a new sentence, so "more" follows nothing');
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('a tapped suggestion is learned and becomes the previous word',
+      (tester) async {
+    await addCell('go');
+    await db.updatePredictionWeight(profile.id, 'more', 'go');
+    profile = await _predictionsOn(db, profile);
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tapAndLoad(tester, 'more');
+    // The suggestion chip is the 'go' inside the strip
+    await tester.tap(find.descendant(
+        of: find.byKey(const Key('prediction-strip')),
+        matching: find.text('go')));
+    await tester.pumpAndSettle();
+    await tapAndLoad(tester, 'more');
+
+    final weights = await db.select(db.predictionWeights).get();
+    final moreGo = weights.firstWhere(
+        (w) => w.precedingLabel == 'more' && w.followingLabel == 'go');
+    expect(moreGo.frequency, 2);
+    expect(await db.getPredictions(profile.id, 'go'), ['more']);
+    // Counted as a use of the 'go' button
+    final taps = await db.select(db.usageEvents).get();
+    expect(taps.map((t) => t.label), contains('go'));
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('a suggestion speaks the way its button would', (tester) async {
+    await addCell('want', speak: 'I want');
+    await db.updatePredictionWeight(profile.id, 'more', 'want');
+    profile = await _predictionsOn(db, profile);
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tapAndLoad(tester, 'more');
+    await tester.tap(find.descendant(
+        of: find.byKey(const Key('prediction-strip')),
+        matching: find.text('want')));
+    await tester.pumpAndSettle();
+
+    verify(() => tts.speak('I want')).called(1);
+    expect(find.text('I want'), findsOneWidget, reason: 'in the sentence bar');
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('suggestions are labeled for screen readers', (tester) async {
+    await db.updatePredictionWeight(profile.id, 'more', 'please');
+    profile = await _predictionsOn(db, profile);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    await tapAndLoad(tester, 'more');
+    expect(find.bySemanticsLabel('Suggested word: please'), findsOneWidget);
+
+    handle.dispose();
+    await _driftFlush(tester);
+  });
+
+  testWidgets('the strip keeps its space before the first word',
+      (tester) async {
+    profile = await _predictionsOn(db, profile);
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+
+    final strip = find.byKey(const Key('prediction-strip'));
+    expect(strip, findsOneWidget);
+    expect(tester.getSize(strip).height, 60);
+    final before = tester.getTopLeft(find.text('more'));
+
+    // A word with no suggestions yet: the strip stays, empty, same height
+    await tapAndLoad(tester, 'more');
+    expect(tester.getTopLeft(find.text('more').last), before);
+
+    await _driftFlush(tester);
+  });
+
+  testWidgets('turning predictions on in Edit Mode shows the strip right away',
+      (tester) async {
+    await tester.pumpWidget(
+        _wrap(profile: profile, db: db, tts: tts, symbols: symbols));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('prediction-strip')), findsNothing);
+
+    await db.setShowPredictions(profile.id, true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('prediction-strip')), findsOneWidget);
+
+    await db.setShowPredictions(profile.id, false);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('prediction-strip')), findsNothing);
 
     await _driftFlush(tester);
   });
