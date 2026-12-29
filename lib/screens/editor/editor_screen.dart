@@ -17,8 +17,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
+import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
+import '../../widgets/grid/communication_grid.dart' show SymbolImage;
 import '../../widgets/grid/grid_fit.dart';
 
 class EditorScreen extends ConsumerStatefulWidget {
@@ -36,6 +38,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   // This profile's prediction strip setting (#19), kept current for the menu
   late bool _showPredictions = widget.profile.showPredictions;
+  late String? _avatarPath = widget.profile.avatarPath;
   StreamSubscription<ChildProfile?>? _profileSub;
 
   @override
@@ -46,7 +49,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _profileSub =
         ref.read(dbProvider).watchProfile(widget.profile.id).listen((p) {
       if (p != null && mounted) {
-        setState(() => _showPredictions = p.showPredictions);
+        setState(() {
+          _showPredictions = p.showPredictions;
+          _avatarPath = p.avatarPath;
+        });
       }
     });
   }
@@ -144,7 +150,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               icon: const Icon(Icons.more_vert,
                   color: AppColors.editModeBannerText),
               onSelected: (choice) async {
-                if (choice == 'predictions') {
+                if (choice == 'photo') {
+                  final current = await ref
+                      .read(dbProvider)
+                      .watchProfile(widget.profile.id)
+                      .first;
+                  if (current != null && context.mounted) {
+                    await changeProfilePhoto(context, ref, current);
+                  }
+                } else if (choice == 'predictions') {
                   await ref
                       .read(dbProvider)
                       .setShowPredictions(widget.profile.id, !_showPredictions);
@@ -157,6 +171,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 }
               },
               itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'photo',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // The current photo, so it's clear what's set (#43)
+                      ProfilePhoto(
+                          name: widget.profile.name,
+                          path: _avatarPath,
+                          radius: 14),
+                      const SizedBox(width: 12),
+                      Flexible(child: Text('Photo for ${widget.profile.name}')),
+                    ],
+                  ),
+                ),
                 CheckedPopupMenuItem(
                   value: 'predictions',
                   checked: _showPredictions,
@@ -201,31 +230,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: _unlocked
-          ? SafeArea(
-              child: Column(
-                children: [
-                  const BackupReminder(),
-                  Expanded(
-                    child: StreamBuilder<List<BoardCell>>(
-                      stream: db.watchCellsForBoard(widget.board.id),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        return _EditableGrid(
-                          cells: snapshot.data!,
-                          board: widget.board,
-                          db: db,
-                        );
-                      },
-                    ),
+      // The board builds behind the PIN box, so its symbols are loaded by the
+      // time the PIN is accepted; it's hidden and not tappable until then
+      body: Offstage(
+          offstage: !_unlocked,
+          child: SafeArea(
+            child: Column(
+              children: [
+                const BackupReminder(),
+                Expanded(
+                  child: StreamBuilder<List<BoardCell>>(
+                    stream: db.watchCellsForBoard(widget.board.id),
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      return _EditableGrid(
+                        cells: snapshot.data!,
+                        board: widget.board,
+                        db: db,
+                      );
+                    },
                   ),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(), // PIN dialog is showing
+                ),
+              ],
+            ),
+          )),
     );
   }
 }
@@ -396,16 +426,10 @@ class _EditableCell extends StatelessWidget {
                   flex: 3,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    child: cell!.symbolUrl != null
-                        ? Image.network(
-                            cell!.symbolUrl!,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Icon(
-                              Icons.image_outlined,
-                              color: textColor.withValues(alpha: 0.5),
-                              size: 28,
-                            ),
-                          )
+                    // Same picture as the board (own photo or saved symbol)
+                    child: (cell!.customImagePath != null ||
+                            (cell!.symbolUrl?.isNotEmpty ?? false))
+                        ? SymbolImage(cell: cell!)
                         : Icon(
                             Icons.image_outlined,
                             color: textColor.withValues(alpha: 0.4),

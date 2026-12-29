@@ -248,7 +248,7 @@ class _CommunicationCellState extends State<_CommunicationCell>
                   flex: 3,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    child: _SymbolImage(cell: widget.cell),
+                    child: SymbolImage(cell: widget.cell),
                   ),
                 ),
                 // Label
@@ -283,10 +283,13 @@ class _CommunicationCellState extends State<_CommunicationCell>
   }
 }
 
-class _SymbolImage extends StatelessWidget {
+/// A cell's picture: its own photo, else its symbol (kept on the device
+/// after the first download), else a placeholder. Shared with Edit Mode so
+/// both screens show the same thing and reuse the same saved symbols.
+class SymbolImage extends StatelessWidget {
   final BoardCell cell;
 
-  const _SymbolImage({required this.cell});
+  const SymbolImage({super.key, required this.cell});
 
   @override
   Widget build(BuildContext context) {
@@ -304,6 +307,10 @@ class _SymbolImage extends StatelessWidget {
       return CachedNetworkImage(
         imageUrl: cell.symbolUrl!,
         fit: BoxFit.contain,
+        // Show saved symbols at once instead of fading each one in
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        placeholderFadeInDuration: Duration.zero,
         errorWidget: (_, __, ___) => _placeholder(),
         placeholder: (_, __) => _placeholder(),
       );

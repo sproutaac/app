@@ -179,6 +179,11 @@ class AppDatabase extends _$AppDatabase {
       (select(childProfiles)..where((p) => p.id.equals(id)))
           .watchSingleOrNull();
 
+  Future<void> setAvatarPath(int profileId, String? path) =>
+      (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
+          ChildProfilesCompanion(
+              avatarPath: Value(path), updatedAt: Value(DateTime.now())));
+
   Future<void> setShowPredictions(int profileId, bool show) =>
       (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
           ChildProfilesCompanion(

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sprout_aac/main.dart';
 import 'package:sprout_aac/models/database.dart';
+import 'package:sprout_aac/widgets/grid/communication_grid.dart' show SymbolImage;
 import 'package:sprout_aac/screens/editor/cell_editor_sheet.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
 import 'package:sprout_aac/services/symbol_service.dart';
@@ -780,5 +781,32 @@ void main() {
       await driftFlush(tester);
     });
 
+    testWidgets("Edit Mode shows a button's own photo, like the board",
+        (tester) async {
+      await db.upsertCell(BoardCellsCompanion.insert(
+        boardId: board.id,
+        rowIndex: 0,
+        colIndex: 0,
+        label: 'grandma',
+        customImagePath: const Value('/photos/grandma.jpg'),
+      ));
+      await unlockViaSetPin(tester);
+      expect(find.byType(SymbolImage), findsOneWidget);
+      await driftFlush(tester);
+    });
+
+    testWidgets('the board loads hidden behind the PIN box', (tester) async {
+      await db.upsertCell(BoardCellsCompanion.insert(
+          boardId: board.id, rowIndex: 0, colIndex: 0, label: 'more'));
+      await tester.pumpWidget(wrapEditor());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(Duration.zero);
+
+      // Built (so symbols start loading) but not visible or tappable
+      expect(find.text('more', skipOffstage: false), findsOneWidget);
+      expect(find.text('more'), findsNothing);
+      expect(find.text('Set Edit Mode PIN'), findsOneWidget);
+      await driftFlush(tester);
+    });
   });
 }

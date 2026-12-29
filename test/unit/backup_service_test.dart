@@ -34,6 +34,9 @@ Future<({int alex, int home, int food})> seed(AppDatabase db) async {
     accessMethod: const Value('switch_single'),
     scanSpeedMs: const Value(2000),
     showPredictions: const Value(true),
+    avatarPath: Value((File('${tmp.path}/alex.png')
+          ..writeAsBytesSync([9, 9, 9]))
+        .path),
   ));
   await db.insertProfile(ChildProfilesCompanion.insert(name: 'Sam'));
 
@@ -163,6 +166,16 @@ void main() {
       expect((want.rowIndex, want.colIndex), (1, 2));
     });
 
+    test('brings back profile photos (#43)', () async {
+      await seed(a);
+      final svc = serviceFor(b, 'b');
+      await svc.restore(
+          svc.read(await serviceFor(a, 'a').createBackup()), RestoreMode.replace);
+      final alex = (await b.getAllProfiles()).firstWhere((p) => p.name == 'Alex');
+      expect(alex.avatarPath, startsWith('${tmp.path}/b/'));
+      expect(File(alex.avatarPath!).readAsBytesSync(), [9, 9, 9]);
+    });
+
     test('brings back photos with the same bytes, at a new local path',
         () async {
       await seed(a);
@@ -251,7 +264,7 @@ void main() {
       expect(backup.boards, hasLength(2));
       expect(backup.cells, hasLength(5));
       expect(backup.learnedWordPairs, 1);
-      expect(backup.imageCount, 1);
+      expect(backup.imageCount, 2);
     });
 
     final svc = BackupService(makeTestDb(), imagesDir: () async => tmp);

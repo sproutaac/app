@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your child for their profile, so they can find their own board. It stays on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a photo of your child for their profile, so they can find their own board. It stays on this device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

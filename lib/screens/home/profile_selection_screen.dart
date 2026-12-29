@@ -4,7 +4,6 @@
 // Large, friendly, minimal UI — children may use this too.
 // ============================================================
 
-import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main.dart';
 import '../../models/database.dart';
 import '../../constants/app_theme.dart';
+import '../../widgets/profile/profile_photo.dart';
 import '../communication/communication_screen.dart';
 
 class ProfileSelectionScreen extends ConsumerWidget {
@@ -155,24 +155,9 @@ class _ProfileCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Avatar
-            CircleAvatar(
-              radius: 44,
-              backgroundColor: AppColors.primaryLight,
-              backgroundImage: profile.avatarPath != null
-                  ? FileImage(File(profile.avatarPath!)) as ImageProvider
-                  : null,
-              child: profile.avatarPath == null
-                  ? Text(
-                      profile.name[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    )
-                  : null,
-            ),
+            // Their photo (#43) or first letter: how a child who can't read
+            // yet finds their own board
+            ProfilePhoto(name: profile.name, path: profile.avatarPath),
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -327,6 +312,7 @@ class _QuickAddProfileDialogState
   final _nameController = TextEditingController();
   int _gridSize = 9; // 3x3 default
   bool _saving = false;
+  String? _photo; // picked, copied in once the profile exists (#43)
 
   @override
   Widget build(BuildContext context) {
@@ -336,8 +322,35 @@ class _QuickAddProfileDialogState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(
+            child: Column(
+              children: [
+                ProfilePhoto(
+                  name: _nameController.text.isEmpty
+                      ? '?'
+                      : _nameController.text,
+                  path: _photo,
+                  radius: 36,
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final name = _nameController.text.trim();
+                    final picked = await pickNewProfilePhoto(context, ref,
+                        name: name.isEmpty ? 'this child' : name,
+                        current: _photo);
+                    if (picked != null && mounted) {
+                      setState(() => _photo = picked);
+                    }
+                  },
+                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                  label: Text(_photo == null ? 'Add a photo' : 'Change photo'),
+                ),
+              ],
+            ),
+          ),
           TextField(
             controller: _nameController,
+            onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Child\'s name',
               hintText: 'e.g. Alex',
@@ -398,6 +411,15 @@ class _QuickAddProfileDialogState
       gridColumns: Value(cols),
       gridRows: Value(cols),
     ));
+    if (_photo != null) {
+      try {
+        final dir = await ref.read(photosDirProvider)();
+        await widget.db
+            .setAvatarPath(profileId, await keepPhoto(_photo!, dir, profileId));
+      } catch (_) {
+        // The profile matters more than the photo; it can be added later
+      }
+    }
 
     // Create an empty home board so CommunicationScreen has something to stream
     await widget.db.insertBoard(BoardsCompanion.insert(
