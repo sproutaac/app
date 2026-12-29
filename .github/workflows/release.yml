@@ -19,7 +19,9 @@ on:
 jobs:
   macos:
     name: macOS build and release
-    runs-on: macos-latest
+    # Pinned: macos-latest sat queued with no runner (2026-12-29), and a
+    # fixed image keeps the Xcode version from changing under a release
+    runs-on: macos-15
     timeout-minutes: 30
     permissions:
       contents: write   # creating the release
