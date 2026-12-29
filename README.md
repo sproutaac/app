@@ -223,6 +223,7 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 1. Add the version's section to [`CHANGELOG.md`](CHANGELOG.md) (`## vX.Y.Z — Title`) and set `version:` in `pubspec.yaml` and `appVersion` in `lib/constants/app_info.dart`.
 2. Tag it: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The [release workflow](.github/workflows/release.yml) tests and builds the macOS app, publishes the GitHub release with that changelog section as its notes and `SproutAAC-vX.Y.Z-macos.zip` attached, makes the `release/vX.Y.Z` branch and closes the milestone. To check a build and the notes without releasing, run it by hand from the Actions tab.
+4. Update everything that describes the app, checking each claim against the code: [sproutaac.org](https://github.com/sproutaac/website) (roadmap cards, FAQ, accessibility cards, JSON-LD version, `llms.txt`), the [org profile](https://github.com/sproutaac/.github/blob/main/profile/README.md), this README's features and roadmap, and the milestone descriptions. Then request re-indexing in Google Search Console so search results and AI overviews catch up.
 
 iPad, iPhone and Android builds come with v1.0, when TestFlight and Play testing are set up ([#14](https://github.com/sproutaac/app/issues/14), [#15](https://github.com/sproutaac/app/issues/15)). The macOS app isn't notarized until then either.
 
