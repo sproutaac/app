@@ -65,10 +65,10 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 | Version | Focus | What's in it |
 |---|---|---|
 | [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
-| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Tablets, phones and beta | iPad and iPhone (TestFlight), Android (Play testing), a tablet layout pass, a beta with families and SLPs, **local backup and restore**, the word prediction strip |
+| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and layout | **Local backup and restore**, the word prediction strip, profile photos, a phone and tablet layout pass, macOS builds attached to each release automatically |
 | [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
-| [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | Accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
+| [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | iPad and iPhone (TestFlight) and Android (Play testing) test builds, a beta with families and SLPs, accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
 | After v1.0 | Community | Eye gaze, optional end-to-end encrypted cloud backup, therapist dashboard, community board library |
 
 ---
@@ -217,6 +217,14 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - The EditorScreen PIN dialogs are tested via `TestDefaultBinaryMessengerBinding.setMockMethodCallHandler` on the `flutter_secure_storage` platform channel — no dependency injection required.
 
 ---
+
+## Releasing
+
+1. Add the version's section to [`CHANGELOG.md`](CHANGELOG.md) (`## vX.Y.Z — Title`) and set `version:` in `pubspec.yaml` and `appVersion` in `lib/constants/app_info.dart`.
+2. Tag it: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The [release workflow](.github/workflows/release.yml) tests and builds the macOS app, publishes the GitHub release with that changelog section as its notes and `SproutAAC-vX.Y.Z-macos.zip` attached, makes the `release/vX.Y.Z` branch and closes the milestone. To check a build and the notes without releasing, run it by hand from the Actions tab.
+
+iPad, iPhone and Android builds come with v1.0, when TestFlight and Play testing are set up ([#14](https://github.com/sproutaac/app/issues/14), [#15](https://github.com/sproutaac/app/issues/15)). The macOS app isn't notarized until then either.
 
 ## Brand & app icon
 

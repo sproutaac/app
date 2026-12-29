@@ -1,0 +1,89 @@
+# Changelog
+
+What changed in each release of Sprout AAC. The release workflow publishes a version's section as its GitHub release notes, so every release needs one before it's tagged. Each section starts with `## vX.Y.Z — Title`; the title becomes the release name.
+
+## v0.2.0 — Backup, predictions and layout
+
+Free, open-source AAC app for children with autism, cerebral palsy, and developmental delays. This release runs on macOS; iPad, iPhone and Android test builds come with v1.0.
+
+### Added
+- **Back up and restore everything** from Edit Mode's menu: profiles, boards and button positions, voice and access settings, photos and word-prediction data, in one `.sprout` file you save or share. Restore previews the file first, then replaces what's on the device or adds its profiles alongside. A new device can restore from the welcome screen ([#18](https://github.com/sproutaac/app/issues/18))
+- **Word prediction strip**: a row of large suggested next words between the sentence bar and the board, learned on the device from what the child says. Tapping one says it the way its button would. Off by default; turn it on per child in Edit Mode's menu. It always keeps its space, so buttons never move ([#19](https://github.com/sproutaac/app/issues/19))
+- **Profile photos**, so each child can find their own board on a shared device. Take or choose one when creating a profile or from Edit Mode's menu ([#43](https://github.com/sproutaac/app/issues/43))
+- **macOS builds attached to every release automatically** ([#20](https://github.com/sproutaac/app/issues/20))
+
+### Changed
+- **Fits phones and tablets.** Checked on 9 device sizes; onboarding scrolls on short screens, phones stay upright so buttons stay at least 60 pt, and tablets turn freely ([#16](https://github.com/sproutaac/app/issues/16))
+- **Edit Mode opens faster** and shows each button's own photo, using the symbols the board already saved ([#43](https://github.com/sproutaac/app/issues/43))
+
+### Fixed
+- **Edit Mode's buttons fill their squares** instead of showing as thin strips ([#16](https://github.com/sproutaac/app/issues/16))
+- **Long single words fit** instead of breaking mid-word, like "bathroo / m" ([#16](https://github.com/sproutaac/app/issues/16))
+- **The Edit Mode PIN takes digits only** ([#42](https://github.com/sproutaac/app/issues/42))
+
+**Upgrading from v0.1.x** keeps everything: the app updates its database in place, and word predictions start off.
+
+## v0.1.1 — Fixes
+
+Bug fixes for v0.1.0. Free, open-source AAC app for children with autism, cerebral palsy, and developmental delays.
+
+### Fixed
+- **Symbol search works in the macOS build.** It returned "No symbols found" for everything because the release build couldn't reach the network ([#10](https://github.com/sproutaac/app/issues/10))
+- **Starter board previews show the right colors** in setup ([#11](https://github.com/sproutaac/app/issues/11))
+- **The app is called "Sprout AAC"** on macOS and iOS, not `sprout_aac` ([#12](https://github.com/sproutaac/app/issues/12))
+- **"Open the board" works right after setup.** Before, a fresh install stayed on "board is ready" until you restarted the app ([#36](https://github.com/sproutaac/app/issues/36))
+- **The editor unlocks on macOS after you set a PIN.** Before, it stayed blank ([#37](https://github.com/sproutaac/app/issues/37))
+- **The whole board fits on landscape screens**, like a rotated iPad or a wide window. Buttons keep their places; only their size changes ([#38](https://github.com/sproutaac/app/issues/38))
+- **The board never shifts.** Word suggestions had started appearing above the board and pushed every button down. They're held back for v0.2, where they'll have their own fixed space ([#39](https://github.com/sproutaac/app/issues/39), [#19](https://github.com/sproutaac/app/issues/19))
+- **No more "I I want".** On Growing Voice and Big Talker, which have their own "I" button, want, like, feel, have and don't now say just their word ([#40](https://github.com/sproutaac/app/issues/40))
+- **A pencil icon instead of an emoji** in the editor header ([#41](https://github.com/sproutaac/app/issues/41))
+- **Real screenshots on [sproutaac.org](https://sproutaac.org/#screenshots)** ([#13](https://github.com/sproutaac/app/issues/13))
+
+**Boards you already made** keep their wording. To change "I want" to "want" on an existing board, open the editor, tap the button and clear its **Speak text**.
+
+### Quality
+- 206 tests passing, 89% line coverage (excluding generated code)
+- `flutter analyze`: 0 issues
+- CI runs analyze + test on every push and PR
+- Every fix above was checked by driving the macOS release build
+
+### Downloads
+- **macOS**: `SproutAAC-v0.1.1-macos.zip` below. It's an unsigned build: right-click → Open on first launch (or `xattr -cr` the .app), since it isn't notarized yet
+- **iOS**: not distributed yet (TestFlight comes in [v0.2](https://github.com/sproutaac/app/milestone/2)); build from source with `flutter build ios`, iOS 17+
+- **Android**: not yet supported; Play internal testing comes in v0.2
+
+### Next
+[v0.2](https://github.com/sproutaac/app/milestone/2): iPad and iPhone through TestFlight, Android through Play testing, a tablet layout pass, a beta with families and SLPs, local backup and restore, and the word prediction strip.
+
+**Full changes:** https://github.com/sproutaac/app/compare/v0.1.0...v0.1.1
+
+## v0.1.0 — MVP
+
+> **Rebuilt 2026-10-10** with the official Sprout app icon (the original build shipped with Flutter's placeholder icon). Same v0.1.0 source otherwise: no code changes.
+
+First MVP release. Free, open-source AAC app for children with autism, cerebral palsy, and developmental delays.
+
+### What's in this release
+- Multi-child profiles
+- Customizable symbol boards (3×3 to 5×5), motor-planning stable — cell positions never move once set
+- ARASAAC symbol search with offline disk cache
+- Native offline text-to-speech (no API key, no internet required)
+- PIN-gated caregiver edit mode
+- On-device word prediction (bigram model, per-child)
+- 5-step onboarding flow
+
+### Quality
+- 192 tests passing, 91.1% line coverage
+- `flutter analyze`: 0 issues
+- CI runs analyze + test on every PR
+- Verified building clean on Xcode 27 / iOS 17+ simulator and macOS, including a full run through the native Xcode build (not just the Flutter CLI)
+
+### Downloads
+- **macOS**: `SproutAAC-v0.1.0-macos.zip` below — unsigned build, right-click → Open on first launch (or `xattr -cr` the .app) since it isn't notarized yet
+- **iOS**: not yet distributed (needs an Apple Developer account for TestFlight/App Store — build from source via `flutter build ios`, deployment target 17.0+)
+- **Android**: not yet supported — platform not added to this release
+
+### Known gaps (tracked for future versions)
+- "Import an existing board" is a stub in onboarding (OBF import ships in v0.2)
+- No Android target yet
+- A couple of harmless deprecation warnings remain from third-party plugins (`image_picker_ios`, `flutter_tts`, `file_selector_macos`) — upstream issues, not in this app's code; `flutter_tts`'s is only fixed in its 4.x major version, which is a real API migration deferred to a future release

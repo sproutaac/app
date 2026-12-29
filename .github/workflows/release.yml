@@ -1,16 +1,98 @@
 name: Release
 
-# Runs on a version tag (v0.1.1, v0.2.0, …). Builds are still attached by hand
-# for now (issue #20 automates that); this keeps branches and milestones
-# consistent with every release.
+# Runs on a version tag (v0.1.1, v0.2.0, …): builds the macOS app, publishes
+# the GitHub release with notes from CHANGELOG.md and the zip attached (#20),
+# then keeps branches and milestones consistent with every release.
+#
+# Run it by hand (Actions → Release → Run workflow) to build the macOS zip and
+# check the changelog section without releasing anything.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version whose CHANGELOG.md section to check, e.g. v0.2.0'
+        required: true
 
 jobs:
+  macos:
+    name: macOS build and release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # creating the release
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A tag that doesn't match pubspec.yaml would publish an app that reports
+      # a different version than its release (and puts it in its backups)
+      - name: Check tag matches pubspec version
+        if: github.event_name == 'push'
+        run: |
+          v=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          [ "$TAG" = "v$v" ] || { echo "Tag $TAG != pubspec v$v"; exit 1; }
+
+      # Release notes are this version's CHANGELOG.md section, from its
+      # "## vX.Y.Z — Title" heading to the next version's heading
+      - name: Extract release notes
+        run: |
+          awk -v tag="## $TAG " '
+            index($0, tag) == 1 { on = 1; sub(/^## /, ""); print > "release-title.txt"; next }
+            on && /^## v/ { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || { echo "No CHANGELOG.md section for $TAG"; exit 1; }
+          cat >> release-notes.md <<EOF
+
+          ### Download
+          - **macOS:** \`SproutAAC-$TAG-macos.zip\` below. Unzip it and move **Sprout AAC** to Applications. It isn't notarized yet, so the first time, right-click it and choose **Open**.
+          - **iPad, iPhone and Android:** test builds come with v1.0.
+          EOF
+          echo "Title: $(cat release-title.txt)"; cat release-notes.md
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.4'   # same as CI and local
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter test
+      - run: flutter build macos --release
+
+      # ditto keeps the app bundle's symlinks and permissions, which zip doesn't
+      - name: Zip the app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/macos/Build/Products/Release/Sprout AAC.app" "SproutAAC-$TAG-macos.zip"
+          # Same file without the version, so links to
+          # releases/latest/download/SproutAAC-macos.zip never go stale
+          cp "SproutAAC-$TAG-macos.zip" SproutAAC-macos.zip
+          ls -l *.zip
+
+      - name: Keep the zip (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SproutAAC-${{ env.TAG }}-macos
+          path: SproutAAC-${{ env.TAG }}-macos.zip
+          retention-days: 7
+
+      - name: Create GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$TAG" "SproutAAC-$TAG-macos.zip" SproutAAC-macos.zip \
+            --title "$(cat release-title.txt)" --notes-file release-notes.md --verify-tag
+
   release-bookkeeping:
     name: Release branch and milestone
+    if: github.event_name == 'push'
+    needs: macos   # only once the release exists, so its notes link works
     runs-on: ubuntu-latest
     permissions:
       contents: write   # pushing release/vX.Y.Z
