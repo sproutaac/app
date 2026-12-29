@@ -44,12 +44,10 @@ class CommunicationGrid extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CommunicationGrid> createState() =>
-      _CommunicationGridState();
+  ConsumerState<CommunicationGrid> createState() => _CommunicationGridState();
 }
 
-class _CommunicationGridState
-    extends ConsumerState<CommunicationGrid> {
+class _CommunicationGridState extends ConsumerState<CommunicationGrid> {
   // For switch scanning
   int _scanIndex = 0;
   bool _isScanning = false;
@@ -254,19 +252,7 @@ class _CommunicationCellState extends State<_CommunicationCell>
                 // Label
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                  child: Text(
-                    widget.cell.label,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize:
-                          widget.cell.fontSize.toDouble(),
-                      fontWeight: FontWeight.w600,
-                      height: 1.1,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: CellLabel(cell: widget.cell, color: textColor),
                 ),
               ],
             ),
@@ -320,16 +306,56 @@ class SymbolImage extends StatelessWidget {
   }
 
   Widget _placeholder() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(4),
+    // A square, whatever the cell's size (#16)
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: const Icon(
+            Icons.image_outlined,
+            color: Colors.white54,
+            size: 32,
+          ),
+        ),
       ),
-      child: const Icon(
-        Icons.image_outlined,
-        color: Colors.white54,
-        size: 32,
-      ),
+    );
+  }
+}
+
+/// A cell's label. A single word shrinks to fit on one line rather than
+/// breaking mid-word ("bathroo/m" on small phones); phrases wrap to two
+/// lines (#16). Shared by the board and Edit Mode.
+class CellLabel extends StatelessWidget {
+  final BoardCell cell;
+  final Color color;
+
+  const CellLabel({super.key, required this.cell, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      color: color,
+      fontSize: cell.fontSize.toDouble(),
+      fontWeight: FontWeight.w600,
+      height: 1.1,
+    );
+    if (!cell.label.trim().contains(RegExp(r'\s'))) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(cell.label,
+            style: style, textAlign: TextAlign.center, maxLines: 1),
+      );
+    }
+    return Text(
+      cell.label,
+      style: style,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

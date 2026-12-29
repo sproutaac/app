@@ -20,7 +20,7 @@ import '../../models/database.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
-import '../../widgets/grid/communication_grid.dart' show SymbolImage;
+import '../../widgets/grid/communication_grid.dart' show CellLabel, SymbolImage;
 import '../../widgets/grid/grid_fit.dart';
 
 class EditorScreen extends ConsumerStatefulWidget {
@@ -133,12 +133,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             Icon(Icons.edit_outlined,
                 size: 20, color: AppColors.editModeBannerText),
             SizedBox(width: 8),
-            Text(
-              'Edit Mode',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                color: AppColors.editModeBannerText,
+            Flexible(
+              child: Text(
+                'Edit Mode',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: AppColors.editModeBannerText,
+                ),
               ),
             ),
           ],
@@ -400,6 +403,8 @@ class _EditableCell extends StatelessWidget {
     return GestureDetector(
       onTap: () => _openEditor(context),
       child: Stack(
+        // The cell fills its square, like on the board (it was a thin strip)
+        fit: StackFit.expand,
         children: [
           // Cell body
           Container(
@@ -439,18 +444,7 @@ class _EditableCell extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                  child: Text(
-                    cell!.label,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: cell!.fontSize.toDouble(),
-                      fontWeight: FontWeight.w600,
-                      height: 1.1,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: CellLabel(cell: cell!, color: textColor),
                 ),
               ],
             ),

@@ -10,6 +10,7 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../services/symbol_service.dart';
 import '../onboarding_provider.dart';
+import '../onboarding_widgets.dart';
 
 class StepDone extends ConsumerStatefulWidget {
   const StepDone({super.key});
@@ -62,8 +63,9 @@ class _StepDoneState extends ConsumerState<StepDone>
     final template = state.selectedTemplate;
     final gridSize = template?.ageRange.defaultGridSize ?? 3;
 
-    final accessMethodStr =
-        state.accessMethod == AccessMethod.switchAccess ? 'switch_single' : 'touch';
+    final accessMethodStr = state.accessMethod == AccessMethod.switchAccess
+        ? 'switch_single'
+        : 'touch';
 
     // 1. Create child profile
     final profileId = await db.insertProfile(ChildProfilesCompanion.insert(
@@ -108,7 +110,8 @@ class _StepDoneState extends ConsumerState<StepDone>
       uniqueLabels.map((label) async {
         try {
           final results = await symbolService.search(label);
-          symbolUrls[label] = results.isNotEmpty ? results.first.imageUrl : null;
+          symbolUrls[label] =
+              results.isNotEmpty ? results.first.imageUrl : null;
         } catch (_) {
           symbolUrls[label] = null;
         }
@@ -138,8 +141,7 @@ class _StepDoneState extends ConsumerState<StepDone>
 
   /// Converts "rgb(124, 179, 66)" → "#7cb342"
   String _rgbToHex(String rgb) {
-    final match =
-        RegExp(r'rgb\((\d+),\s*(\d+),\s*(\d+)\)').firstMatch(rgb);
+    final match = RegExp(r'rgb\((\d+),\s*(\d+),\s*(\d+)\)').firstMatch(rgb);
     if (match == null) return '#4A90D9';
     final r = int.parse(match.group(1)!);
     final g = int.parse(match.group(2)!);
@@ -171,89 +173,87 @@ class _StepDoneState extends ConsumerState<StepDone>
         ),
       ),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(flex: 2),
-
-              ScaleTransition(
-                scale: _scaleAnim,
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Image.asset('assets/images/sprout-mark.png', height: 64, semanticLabel: 'Sprout AAC logo'),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              FadeTransition(
-                opacity: _fadeAnim,
-                child: Column(
-                  children: [
-                    Text(
-                      "$childName's board is ready.",
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+        child: FillOrScroll(
+          maxWidth: 520,
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Spacer(flex: 2),
+                ScaleTransition(
+                  scale: _scaleAnim,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Tap any symbol to speak.\nTap the pencil to edit.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.white.withValues(alpha: 0.75),
-                        height: 1.5,
-                      ),
+                    child: Center(
+                      child: Image.asset('assets/images/sprout-mark.png',
+                          height: 64, semanticLabel: 'Sprout AAC logo'),
                     ),
-                  ],
-                ),
-              ),
-
-              const Spacer(flex: 3),
-
-              FadeTransition(
-                opacity: _fadeAnim,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () {
-                      // Force OnboardingGate to re-read SharedPreferences
-                      // (now true) so it swaps to ProfileSelectionScreen.
-                      ref.invalidate(onboardingCompleteProvider);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F5C2E),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: const Text("Open the board"),
                   ),
                 ),
-              ),
-
-              const Spacer(),
-            ],
+                const SizedBox(height: 32),
+                FadeTransition(
+                  opacity: _fadeAnim,
+                  child: Column(
+                    children: [
+                      Text(
+                        "$childName's board is ready.",
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Tap any symbol to speak.\nTap the pencil to edit.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.white.withValues(alpha: 0.75),
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(flex: 3),
+                FadeTransition(
+                  opacity: _fadeAnim,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        // Force OnboardingGate to re-read SharedPreferences
+                        // (now true) so it swaps to ProfileSelectionScreen.
+                        ref.invalidate(onboardingCompleteProvider);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0F5C2E),
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontFamily: AppFonts.body,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text("Open the board"),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+              ],
+            ),
           ),
         ),
       ),

@@ -4,51 +4,97 @@ import '../constants/app_theme.dart';
 // ─── Step Shell ───────────────────────────────────────────────────────────────
 // Wraps every step with safe area, back button, and consistent padding.
 
+/// Fills the screen when the content fits (so Spacers push buttons to the
+/// bottom) and scrolls when it doesn't: small phones, large text (#16).
+class FillOrScroll extends StatelessWidget {
+  final Widget child;
+
+  /// Keeps content a readable width on tablets, centered.
+  final double maxWidth;
+
+  const FillOrScroll({super.key, required this.child, this.maxWidth = 640});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: IntrinsicHeight(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class OnboardingStepShell extends StatelessWidget {
   final Widget child;
   final VoidCallback? onBack;
+
+  /// False when [child] scrolls itself (a list that fills the space).
+  final bool scrollable;
 
   const OnboardingStepShell({
     super.key,
     required this.child,
     this.onBack,
+    this.scrollable = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (onBack != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: GestureDetector(
-                  onTap: onBack,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.arrow_back_ios_new,
-                          size: 16, color: Colors.grey.shade600),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Back',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
+    // Less top space on short screens
+    final top = MediaQuery.sizeOf(context).height < 700 ? 24.0 : 56.0;
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(24, top, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (onBack != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: GestureDetector(
+                onTap: onBack,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.arrow_back_ios_new,
+                        size: 16, color: Colors.grey.shade600),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Back',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            Expanded(child: child),
-          ],
-        ),
+            ),
+          Expanded(child: child),
+        ],
       ),
+    );
+    return SafeArea(
+      child: scrollable
+          ? FillOrScroll(child: content)
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: content,
+              ),
+            ),
     );
   }
 }
@@ -153,20 +199,17 @@ class ChoiceChipOption extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected
-                    ? const Color(0xFF1A8C45)
-                    : Colors.grey.shade600,
+                color:
+                    selected ? const Color(0xFF1A8C45) : Colors.grey.shade600,
               ),
               const SizedBox(width: 6),
             ],
             Text(
               label,
               style: TextStyle(
-                fontWeight:
-                    selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected
-                    ? const Color(0xFF0F5C2E)
-                    : Colors.grey.shade700,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color:
+                    selected ? const Color(0xFF0F5C2E) : Colors.grey.shade700,
                 fontSize: 14,
               ),
             ),

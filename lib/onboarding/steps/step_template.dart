@@ -22,13 +22,15 @@ class StepTemplate extends ConsumerWidget {
         state.childName.isNotEmpty ? state.childName : 'your child';
 
     return OnboardingStepShell(
+      scrollable: false,
       onBack: onBack,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           OnboardingHeading(
             title: "Pick $childName's\nstarter board",
-            subtitle: "We've pre-selected based on their age. You can always add more words later.",
+            subtitle:
+                "We've pre-selected based on their age. You can always add more words later.",
           ),
           const SizedBox(height: 24),
 
@@ -103,9 +105,7 @@ class _TemplateCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected
-                ? const Color(0xFF1A8C45)
-                : Colors.grey.shade200,
+            color: selected ? const Color(0xFF1A8C45) : Colors.grey.shade200,
             width: selected ? 2.5 : 1.5,
           ),
           boxShadow: selected
@@ -136,7 +136,10 @@ class _TemplateCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               template.name,
@@ -146,7 +149,6 @@ class _TemplateCard extends StatelessWidget {
                               ),
                             ),
                             if (recommended) ...[
-                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2),

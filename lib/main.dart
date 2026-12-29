@@ -11,6 +11,7 @@ import 'models/database.dart';
 import 'onboarding/onboarding_flow.dart';
 import 'onboarding/onboarding_provider.dart';
 import 'screens/home/profile_selection_screen.dart';
+import 'services/orientation.dart';
 
 // Global database provider — single instance for app lifetime
 final dbProvider = Provider<AppDatabase>((ref) {
@@ -27,11 +28,11 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final onboardingDone = prefs.getBool('onboarding_complete') ?? false;
 
-  // Lock to portrait — important for consistent motor planning
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  // Phones stay upright so buttons stay at least 60 pt; tablets turn
+  // freely (#16)
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  await SystemChrome.setPreferredOrientations(
+      allowedOrientations(view.physicalSize / view.devicePixelRatio));
 
   // Full-screen immersive mode in communication mode
   SystemChrome.setSystemUIOverlayStyle(

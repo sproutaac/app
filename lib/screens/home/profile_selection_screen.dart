@@ -4,7 +4,6 @@
 // Large, friendly, minimal UI — children may use this too.
 // ============================================================
 
-
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,28 +77,37 @@ class ProfileSelectionScreen extends ConsumerWidget {
                     return _EmptyState(onAdd: () => _addProfile(context, db));
                   }
 
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(24),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 0.85,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
+                  // Centered, as wide as the cards need, on wide screens
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: (profiles.length + 1) * 256.0 + 48),
+                      child: GridView.builder(
+                        padding: const EdgeInsets.all(24),
+                        // Two across on phones, more on tablets (#16)
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 240,
+                          childAspectRatio: 0.85,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                        ),
+                        itemCount: profiles.length + 1, // +1 for add button
+                        itemBuilder: (context, index) {
+                          if (index == profiles.length) {
+                            return _AddProfileCard(
+                              onTap: () => _addProfile(context, db),
+                            );
+                          }
+                          return _ProfileCard(
+                            profile: profiles[index],
+                            onTap: () =>
+                                _selectProfile(context, ref, profiles[index]),
+                          );
+                        },
+                      ),
                     ),
-                    itemCount: profiles.length + 1, // +1 for add button
-                    itemBuilder: (context, index) {
-                      if (index == profiles.length) {
-                        return _AddProfileCard(
-                          onTap: () => _addProfile(context, db),
-                        );
-                      }
-                      return _ProfileCard(
-                        profile: profiles[index],
-                        onTap: () => _selectProfile(
-                            context, ref, profiles[index]),
-                      );
-                    },
                   );
                 },
               ),
@@ -152,36 +160,42 @@ class _ProfileCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Their photo (#43) or first letter: how a child who can't read
-            // yet finds their own board
-            ProfilePhoto(name: profile.name, path: profile.avatarPath),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                profile.name,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+        child: LayoutBuilder(builder: (context, box) {
+          // Photo up to 44 pt, smaller on short cards (narrow phones) so a
+          // two-line name still fits
+          final radius = (box.maxHeight * 0.24).clamp(28.0, 44.0);
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Their photo (#43) or first letter: how a child who can't read
+              // yet finds their own board. A little smaller on narrow phones.
+              ProfilePhoto(
+                  name: profile.name, path: profile.avatarPath, radius: radius),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  profile.name,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${profile.gridColumns}×${profile.gridRows} grid',
-              style: const TextStyle(
-                fontSize: 13,
-                color: Colors.black45,
+              const SizedBox(height: 4),
+              Text(
+                '${profile.gridColumns}×${profile.gridRows} grid',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.black45,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -281,8 +295,8 @@ class _EmptyState extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 32, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 textStyle: const TextStyle(
                   fontFamily: AppFonts.body,
                   fontSize: 18,
@@ -326,9 +340,8 @@ class _QuickAddProfileDialogState
             child: Column(
               children: [
                 ProfilePhoto(
-                  name: _nameController.text.isEmpty
-                      ? '?'
-                      : _nameController.text,
+                  name:
+                      _nameController.text.isEmpty ? '?' : _nameController.text,
                   path: _photo,
                   radius: 36,
                 ),
@@ -369,8 +382,7 @@ class _QuickAddProfileDialogState
               ButtonSegment(value: 25, label: Text('5×5\n25 cells')),
             ],
             selected: {_gridSize},
-            onSelectionChanged: (v) =>
-                setState(() => _gridSize = v.first),
+            onSelectionChanged: (v) => setState(() => _gridSize = v.first),
           ),
           const SizedBox(height: 8),
           const Text(
@@ -404,9 +416,14 @@ class _QuickAddProfileDialogState
 
     setState(() => _saving = true);
 
-    final cols = _gridSize == 9 ? 3 : _gridSize == 16 ? 4 : 5;
+    final cols = _gridSize == 9
+        ? 3
+        : _gridSize == 16
+            ? 4
+            : 5;
 
-    final profileId = await widget.db.insertProfile(ChildProfilesCompanion.insert(
+    final profileId =
+        await widget.db.insertProfile(ChildProfilesCompanion.insert(
       name: name,
       gridColumns: Value(cols),
       gridRows: Value(cols),
@@ -439,4 +456,3 @@ class _QuickAddProfileDialogState
     super.dispose();
   }
 }
-
