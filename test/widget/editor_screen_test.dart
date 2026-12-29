@@ -131,10 +131,25 @@ void main() {
       await _driftFlush(tester);
     });
 
+    testWidgets('PIN boxes take digits only (#42)', (tester) async {
+      await openAndPumpToPinDialog(tester);
+
+      await tester.enterText(find.byType(TextField).at(0), 'a1b2!');
+      await tester.enterText(find.byType(TextField).at(1), '9x8 ');
+      await tester.pump();
+      String text(int i) => tester
+          .widget<TextField>(find.byType(TextField).at(i))
+          .controller!
+          .text;
+      expect(text(0), '12');
+      expect(text(1), '98');
+      await _driftFlush(tester);
+    });
+
     testWidgets('shows error for a non-4-digit PIN', (tester) async {
       await openAndPumpToPinDialog(tester);
 
-      await tester.enterText(find.byType(TextField).at(0), 'abc');
+      await tester.enterText(find.byType(TextField).at(0), '12');
       await tester.tap(find.text('Set PIN'));
       await tester.pump();
 
@@ -182,6 +197,23 @@ void main() {
       await tester.pump(Duration.zero);
       await tester.pump();
 
+      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+          findsOneWidget);
+      await _driftFlush(tester);
+    });
+
+    testWidgets('the Enter PIN box takes digits only (#42)', (tester) async {
+      await openAndPumpToPinDialog(tester);
+
+      await tester.enterText(find.byType(TextField), '1a2b3c4');
+      await tester.pump();
+      expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '1234');
+      await tester.tap(find.text('Unlock'));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      await tester.pump();
       expect(find.text('Tap a cell to edit · Tap empty slots to add'),
           findsOneWidget);
       await _driftFlush(tester);

@@ -10,6 +10,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -452,6 +453,10 @@ class _EditableCell extends StatelessWidget {
 
 // ─── PIN Dialogs ────────────────────────────────────────────────────────────
 
+/// PIN boxes take digits only, typed or pasted (#42). Saving already
+/// required 4 digits, so every stored PIN is numeric.
+final _pinFormatters = [FilteringTextInputFormatter.digitsOnly];
+
 class _SetPinDialog extends StatefulWidget {
   const _SetPinDialog();
 
@@ -500,6 +505,7 @@ class _SetPinDialogState extends State<_SetPinDialog> {
           TextField(
             controller: _pin1,
             keyboardType: TextInputType.number,
+            inputFormatters: _pinFormatters,
             maxLength: 4,
             obscureText: true,
             autofocus: true,
@@ -513,6 +519,7 @@ class _SetPinDialogState extends State<_SetPinDialog> {
           TextField(
             controller: _pin2,
             keyboardType: TextInputType.number,
+            inputFormatters: _pinFormatters,
             maxLength: 4,
             obscureText: true,
             decoration: const InputDecoration(
@@ -577,6 +584,7 @@ class _VerifyPinDialogState extends State<_VerifyPinDialog> {
       content: TextField(
         controller: _controller,
         keyboardType: TextInputType.number,
+        inputFormatters: _pinFormatters,
         maxLength: 4,
         obscureText: true,
         autofocus: true,

@@ -53,6 +53,7 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 
 ### v0.2 — in progress
 - [x] Local backup and restore ([#18](https://github.com/sproutaac/app/issues/18)): Edit Mode's menu saves everything (profiles, boards and cell positions, voice and access settings, photos, word-prediction data) to one `.sprout` file through the share sheet (a save dialog on the Mac). Restore previews the file, then replaces what's on the device or adds its profiles alongside; a new device can restore from the welcome screen. The file is versioned and also holds each board in Open Board Format. It never includes the caregiver PIN, and it only goes where the family sends it.
+- [x] Edit Mode PIN boxes take digits only ([#42](https://github.com/sproutaac/app/issues/42)).
 - [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
 
 ## Roadmap
