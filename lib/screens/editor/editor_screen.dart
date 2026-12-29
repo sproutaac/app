@@ -14,6 +14,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
+import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
 import '../../widgets/grid/grid_fit.dart';
 
@@ -122,6 +123,46 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ],
         ),
         actions: [
+          if (_unlocked)
+            PopupMenuButton<String>(
+              tooltip: 'Backup and restore',
+              icon: const Icon(Icons.more_vert,
+                  color: AppColors.editModeBannerText),
+              onSelected: (choice) async {
+                if (choice == 'backup') {
+                  await runBackup(context, ref,
+                      origin: backupOriginOf(context));
+                } else if (await runRestore(context, ref) &&
+                    context.mounted) {
+                  // This board may be gone now: back to the profiles
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'backup',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.save_alt_outlined),
+                      SizedBox(width: 12),
+                      Flexible(child: Text('Back up everything')),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'restore',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.restore_outlined),
+                      SizedBox(width: 12),
+                      Flexible(child: Text('Restore from a backup')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text(
@@ -138,19 +179,26 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       ),
       body: _unlocked
           ? SafeArea(
-              child: StreamBuilder<List<BoardCell>>(
-                stream: db.watchCellsForBoard(widget.board.id),
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Center(
-                        child: CircularProgressIndicator());
-                  }
-                  return _EditableGrid(
-                    cells: snapshot.data!,
-                    board: widget.board,
-                    db: db,
-                  );
-                },
+              child: Column(
+                children: [
+                  const BackupReminder(),
+                  Expanded(
+                    child: StreamBuilder<List<BoardCell>>(
+                      stream: db.watchCellsForBoard(widget.board.id),
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        return _EditableGrid(
+                          cells: snapshot.data!,
+                          board: widget.board,
+                          db: db,
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             )
           : const SizedBox.shrink(), // PIN dialog is showing

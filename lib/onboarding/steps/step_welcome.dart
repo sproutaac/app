@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class StepWelcome extends StatelessWidget {
+import '../../constants/app_theme.dart';
+import '../../screens/backup/backup_flow.dart';
+import '../onboarding_provider.dart';
+
+class StepWelcome extends ConsumerWidget {
   final VoidCallback onNext;
   const StepWelcome({super.key, required this.onNext});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -106,13 +111,18 @@ class StepWelcome extends StatelessWidget {
 
               const SizedBox(height: 16),
 
+              // A new or replaced device: bring everything back from a
+              // backup instead of starting over (#18)
               TextButton(
-                onPressed: () {
-                  // TODO: navigate to OBF import screen
-                  // For now, this is a no-op placeholder
+                onPressed: () async {
+                  if (await runRestore(context, ref, emptyDevice: true)) {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool('onboarding_complete', true);
+                    ref.invalidate(onboardingCompleteProvider);
+                  }
                 },
                 child: Text(
-                  'Import an existing board',
+                  'Restore from a backup',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.6),
                     fontSize: 14,
