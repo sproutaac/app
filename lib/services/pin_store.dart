@@ -1,4 +1,4 @@
-// pin_store.dart — the Edit Mode PIN (#44)
+// pin_store.dart — the Edit Mode PINs (#44), one per profile (#52)
 //
 // The PIN keeps children from editing their own board; it isn't a bank
 // password. It's stored as a salted hash, never as the PIN itself:
@@ -79,18 +79,24 @@ class PinStore {
 
   final Random _random;
 
+  /// The device-wide PIN from before #52 (and a v0.1.x PIN moved over)
   static const hashKey = 'editor_pin_hash';
+
+  /// Each profile's own PIN (#52)
+  static String profileKey(int profileId) => 'editor_pin_hash_$profileId';
+
   static const legacyKey = 'editor_pin';
   static const legacyCheckedKey = 'editor_pin_legacy_checked';
   static const _rounds = 10000;
 
-  String? _cached;
+  final Map<int, String> _cached = {};
+  String? _deviceCached;
 
-  /// The stored record, after moving a v0.1.x PIN over if there is one.
-  Future<String?> _record() async {
-    if (_cached != null) return _cached;
+  /// The device-wide record, after moving a v0.1.x PIN over if there is one.
+  Future<String?> _deviceRecord() async {
+    if (_deviceCached != null) return _deviceCached;
     final saved = await backend.read(hashKey);
-    if (saved != null) return _cached = saved;
+    if (saved != null) return _deviceCached = saved;
     // Look for the old PIN only once per install, so a Keychain prompt
     // that was denied doesn't come back every time Edit Mode opens
     if (await prefs.read(legacyCheckedKey) != null) return null;
@@ -105,7 +111,15 @@ class PinStore {
     final record = _hash(old);
     await backend.write(hashKey, record);
     await _deleteLegacy();
-    return _cached = record;
+    return _deviceCached = record;
+  }
+
+  /// A profile's record: its own, or else the device's earlier PIN, so
+  /// profiles from before #52 keep the PIN they had until it's changed.
+  Future<String?> _record(int profileId) async {
+    final mine = _cached[profileId] ?? await backend.read(profileKey(profileId));
+    if (mine != null) return _cached[profileId] = mine;
+    return _deviceRecord();
   }
 
   Future<void> _deleteLegacy() async {
@@ -116,16 +130,16 @@ class PinStore {
     }
   }
 
-  /// Whether a PIN has been set.
-  Future<bool> hasPin() async => await _record() != null;
+  /// Whether this profile has a PIN (its own or the device's earlier one).
+  Future<bool> hasPin(int profileId) async => await _record(profileId) != null;
 
-  /// Whether the saved PIN has letters (set in v0.1.x, before #42), so the
-  /// Enter PIN box must accept them.
-  Future<bool> savedPinHasLetters() async =>
-      (await _record())?.startsWith('v1\$a\$') ?? false;
+  /// Whether the PIN has letters (set in v0.1.x, before #42), so the Enter
+  /// PIN box must accept them.
+  Future<bool> savedPinHasLetters(int profileId) async =>
+      (await _record(profileId))?.startsWith('v1\$a\$') ?? false;
 
-  Future<bool> verify(String pin) async {
-    final record = await _record();
+  Future<bool> verify(int profileId, String pin) async {
+    final record = await _record(profileId);
     if (record == null) return false;
     final parts = record.split('\$');
     if (parts.length != 4 || parts[0] != 'v1') return false;
@@ -133,11 +147,18 @@ class PinStore {
     return _constantTimeEquals(base64Encode(_digest(salt, pin)), parts[3]);
   }
 
-  Future<void> setPin(String pin) async {
+  /// Sets or changes this profile's PIN.
+  Future<void> setPin(int profileId, String pin) async {
     final record = _hash(pin);
-    await backend.write(hashKey, record);
-    _cached = record;
+    await backend.write(profileKey(profileId), record);
+    _cached[profileId] = record;
     await prefs.write(legacyCheckedKey, '1');
+  }
+
+  /// Removes this profile's own PIN (when the profile is deleted).
+  Future<void> forget(int profileId) async {
+    _cached.remove(profileId);
+    await backend.delete(profileKey(profileId));
   }
 
   String _hash(String pin) {

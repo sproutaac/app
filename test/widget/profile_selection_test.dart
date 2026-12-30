@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sprout_aac/models/database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/screens/home/profile_selection_screen.dart';
+import 'package:sprout_aac/services/pin_store.dart';
 
 import '../helpers/test_helpers.dart';
 
@@ -22,8 +24,16 @@ Future<void> _driftFlush(WidgetTester tester) async {
 void main() {
   late AppDatabase db;
 
-  setUp(() => db = makeTestDb());
-  tearDown(() => db.close());
+  setUp(() {
+    db = makeTestDb();
+    // Profile PINs (#52) go through PinStore
+    SharedPreferences.setMockInitialValues({});
+    mockSecureStorage();
+  });
+  tearDown(() {
+    clearSecureStorageMock();
+    return db.close();
+  });
 
   testWidgets('shows empty-state when no profiles exist', (tester) async {
     await tester.pumpWidget(_wrap(db));
@@ -98,11 +108,23 @@ void main() {
     await tester.tap(find.text('4×4\n16 cells'));
     await tester.pumpAndSettle();
 
+    // A PIN is required (#52): without one, nothing is made
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('PIN must be exactly 4 digits'), findsOneWidget);
+    expect(await db.getAllProfiles(), isEmpty);
+
+    await tester.enterText(find.byKey(const Key('pin-field')), '1357');
+    await tester.enterText(find.byKey(const Key('pin-confirm-field')), '1357');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
     final profiles = await db.getAllProfiles();
-    expect(profiles.any((p) => p.name == 'Jordan'), isTrue);
+    final jordan = profiles.singleWhere((p) => p.name == 'Jordan');
+    final pins = ProviderScope.containerOf(
+            tester.element(find.byType(ProfileSelectionScreen)))
+        .read(pinStoreProvider);
+    expect(await pins.verify(jordan.id, '1357'), isTrue);
 
     await _driftFlush(tester);
   });

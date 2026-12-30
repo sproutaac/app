@@ -93,6 +93,8 @@ class OnboardingState {
   /// Label and picture for each favorite, so it can be put on the board
   /// later from Edit Mode (#46)
   final Map<String, SymbolResult> favoriteDetails;
+  /// The board's Edit Mode PIN, saved (hashed) with the profile (#52)
+  final String? pin;
   final bool isComplete;
 
   const OnboardingState({
@@ -102,6 +104,7 @@ class OnboardingState {
     this.selectedTemplate,
     this.favoriteSymbols = const [],
     this.favoriteDetails = const {},
+    this.pin,
     this.isComplete = false,
   });
 
@@ -118,6 +121,7 @@ class OnboardingState {
     StarterTemplate? selectedTemplate,
     List<String>? favoriteSymbols,
     Map<String, SymbolResult>? favoriteDetails,
+    String? pin,
     bool? isComplete,
   }) {
     return OnboardingState(
@@ -127,6 +131,7 @@ class OnboardingState {
       selectedTemplate: selectedTemplate ?? this.selectedTemplate,
       favoriteSymbols: favoriteSymbols ?? this.favoriteSymbols,
       favoriteDetails: favoriteDetails ?? this.favoriteDetails,
+      pin: pin ?? this.pin,
       isComplete: isComplete ?? this.isComplete,
     );
   }
@@ -162,6 +167,8 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       );
     }
   }
+
+  void setPin(String pin) => state = state.copyWith(pin: pin);
 
   void removeFavoriteSymbol(String symbolId) {
     state = state.copyWith(

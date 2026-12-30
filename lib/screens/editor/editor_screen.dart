@@ -11,7 +11,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants/app_theme.dart';
@@ -21,6 +20,7 @@ import '../../models/pending_favorites.dart';
 import '../../services/card_style.dart';
 import '../../services/contrast.dart';
 import '../../services/pin_store.dart';
+import '../../widgets/pin/pin_dialogs.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
@@ -78,16 +78,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   // on the Mac after an update, and old v0.1.x PINs move over once.
   Future<void> _checkPin() async {
     bool ok;
-    final pins = ref.read(pinStoreProvider);
     try {
-      final hasPin = await pins.hasPin();
-      if (!mounted) return;
-      ok = hasPin
-          ? await _showVerifyPin(pins, await pins.savedPinHasLetters())
-          : await _showSetPin(pins);
+      // This profile's own PIN (#52); set one first if it has none
+      ok = await askForProfilePin(
+          context, ref.read(pinStoreProvider), widget.profile.id);
     } catch (_) {
-      // Secure storage failed. Fail closed (no editing without a PIN), but
-      // say why and leave, instead of sitting on a blank screen.
+      // Storage failed. Fail closed (no editing without a PIN), but say why
+      // and leave, instead of sitting on a blank screen.
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
         content: Text("Couldn't save the edit PIN on this device."),
@@ -102,27 +99,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
   }
 
-  Future<bool> _showSetPin(PinStore pins) async {
+  /// Change PIN (#52): Edit Mode is already unlocked, so just the new one
+  Future<void> _changePin() async {
+    final name = widget.profile.name;
     final pin = await showDialog<String>(
       context: context,
-      barrierDismissible: false,
-      builder: (_) => const _SetPinDialog(),
+      builder: (_) => SetPinDialog(
+        title: 'Change PIN for $name',
+        message: "The new 4-digit PIN opens Edit Mode for $name's board.",
+        action: 'Change PIN',
+        pinLabel: 'New PIN',
+      ),
     );
-    if (pin != null) {
-      await pins.setPin(pin);
-      return true;
-    }
-    return false;
-  }
-
-  Future<bool> _showVerifyPin(PinStore pins, bool allowLetters) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          _VerifyPinDialog(verify: pins.verify, allowLetters: allowLetters),
-    );
-    return ok == true;
+    if (pin == null || !mounted) return;
+    await ref.read(pinStoreProvider).setPin(widget.profile.id, pin);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text('PIN changed for $name')));
   }
 
   @override
@@ -193,6 +187,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   await ref
                       .read(dbProvider)
                       .setShowPredictions(widget.profile.id, !_showPredictions);
+                } else if (choice == 'pin') {
+                  await _changePin();
                 } else if (choice == 'backup') {
                   await runBackup(context, ref,
                       origin: backupOriginOf(context));
@@ -221,6 +217,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   value: 'predictions',
                   checked: _showPredictions,
                   child: Text('Word predictions for ${widget.profile.name}'),
+                ),
+                PopupMenuItem(
+                  value: 'pin',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.pin_outlined),
+                      const SizedBox(width: 12),
+                      Flexible(
+                          child: Text('Change PIN for ${widget.profile.name}')),
+                    ],
+                  ),
                 ),
                 const PopupMenuDivider(),
                 const PopupMenuItem(
@@ -992,173 +1000,6 @@ class _EditableCell extends StatelessWidget {
             ),
             child: const Icon(Icons.edit, size: 12, color: Colors.black54),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── PIN Dialogs ────────────────────────────────────────────────────────────
-
-/// PIN boxes take digits only, typed or pasted (#42). Saving already
-/// required 4 digits, so every stored PIN is numeric.
-final _pinFormatters = [FilteringTextInputFormatter.digitsOnly];
-
-class _SetPinDialog extends StatefulWidget {
-  const _SetPinDialog();
-
-  @override
-  State<_SetPinDialog> createState() => _SetPinDialogState();
-}
-
-class _SetPinDialogState extends State<_SetPinDialog> {
-  final _pin1 = TextEditingController();
-  final _pin2 = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _pin1.dispose();
-    _pin2.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final pin = _pin1.text.trim();
-    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
-      setState(() => _error = 'PIN must be exactly 4 digits');
-      return;
-    }
-    if (pin != _pin2.text.trim()) {
-      setState(() => _error = "PINs don't match");
-      return;
-    }
-    Navigator.pop(context, pin);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Set Edit Mode PIN'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Choose a 4-digit PIN so children can\'t accidentally edit the board.',
-            style: TextStyle(fontSize: 14, color: Colors.black54),
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _pin1,
-            keyboardType: TextInputType.number,
-            inputFormatters: _pinFormatters,
-            maxLength: 4,
-            obscureText: true,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'PIN',
-              counterText: '',
-            ),
-            onChanged: (_) => setState(() => _error = null),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pin2,
-            keyboardType: TextInputType.number,
-            inputFormatters: _pinFormatters,
-            maxLength: 4,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Confirm PIN',
-              counterText: '',
-            ),
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(_error!,
-                style: const TextStyle(color: Colors.red, fontSize: 13)),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _submit,
-          child: const Text('Set PIN'),
-        ),
-      ],
-    );
-  }
-}
-
-class _VerifyPinDialog extends StatefulWidget {
-  final Future<bool> Function(String pin) verify;
-
-  /// A PIN set in v0.1.x may have letters (#42); it still has to unlock
-  final bool allowLetters;
-
-  const _VerifyPinDialog({required this.verify, this.allowLetters = false});
-
-  @override
-  State<_VerifyPinDialog> createState() => _VerifyPinDialogState();
-}
-
-class _VerifyPinDialogState extends State<_VerifyPinDialog> {
-  final _controller = TextEditingController();
-  bool _wrong = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final ok = await widget.verify(_controller.text.trim());
-    if (!mounted) return;
-    if (ok) {
-      Navigator.pop(context, true);
-    } else {
-      _controller.clear();
-      setState(() => _wrong = true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Edit Mode PIN'),
-      content: TextField(
-        controller: _controller,
-        keyboardType: widget.allowLetters
-            ? TextInputType.visiblePassword
-            : TextInputType.number,
-        inputFormatters: widget.allowLetters ? null : _pinFormatters,
-        maxLength: 4,
-        obscureText: true,
-        autofocus: true,
-        decoration: InputDecoration(
-          labelText: 'Enter PIN',
-          counterText: '',
-          errorText: _wrong ? 'Incorrect PIN' : null,
-        ),
-        onChanged: (_) => setState(() => _wrong = false),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _submit,
-          child: const Text('Unlock'),
         ),
       ],
     );

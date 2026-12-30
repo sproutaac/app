@@ -241,13 +241,16 @@ void main() {
     await tester.tap(find.text('Create First Profile'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Alex');
+    await tester.enterText(find.byType(TextField).first, 'Alex');
     await tester.tap(find.text('Add a photo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose a photo'));
     await settle(tester);
     expect(find.text('Change photo'), findsOneWidget);
 
+    // Every new profile gets its own PIN (#52)
+    await tester.enterText(find.byKey(const Key('pin-field')), '2468');
+    await tester.enterText(find.byKey(const Key('pin-confirm-field')), '2468');
     await tester.tap(find.text('Create'));
     await settle(tester);
 

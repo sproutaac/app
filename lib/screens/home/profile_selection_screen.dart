@@ -11,6 +11,8 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../constants/app_theme.dart';
 import '../../widgets/profile/profile_photo.dart';
+import '../../services/pin_store.dart';
+import '../../widgets/pin/pin_dialogs.dart';
 import '../backup/backup_flow.dart';
 import '../communication/communication_screen.dart';
 
@@ -107,6 +109,8 @@ class ProfileSelectionScreen extends ConsumerWidget {
                             profile: profiles[index],
                             onTap: () =>
                                 _selectProfile(context, ref, profiles[index]),
+                            onDelete: () =>
+                                _deleteProfile(context, ref, profiles[index]),
                           );
                         },
                       ),
@@ -131,6 +135,64 @@ class ProfileSelectionScreen extends ConsumerWidget {
     );
   }
 
+  /// Delete a profile (#52): its PIN, then a confirmation suggesting a
+  /// backup, then everything that's only its
+  Future<void> _deleteProfile(
+      BuildContext context, WidgetRef ref, ChildProfile profile) async {
+    final name = profile.name;
+    final pins = ref.read(pinStoreProvider);
+    if (await pins.hasPin(profile.id)) {
+      if (!context.mounted) return;
+      final ok = await askForProfilePin(context, pins, profile.id,
+          title: "Delete $name's profile",
+          message: "Enter $name's PIN to delete this profile.",
+          action: 'Continue');
+      if (!ok) return;
+    }
+    if (!context.mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Delete $name's profile?"),
+        content: Text(
+            "This removes $name's board, buttons, photo and word history from "
+            "this device. It can't be undone, so back up first if you might "
+            'want it again.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'backup'),
+            child: const Text('Back up first'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(context, 'delete'),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    if (choice == 'backup') {
+      await runBackup(context, ref);
+      return;
+    }
+    if (choice != 'delete') return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await ref.read(dbProvider).deleteProfile(profile.id);
+    await pins.forget(profile.id);
+    try {
+      forgetPhoto(profile.avatarPath, await ref.read(photosDirProvider)());
+    } catch (_) {
+      // A leftover photo file is harmless; the profile is gone
+    }
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text("Deleted $name's profile")));
+  }
+
   Future<void> _addProfile(BuildContext context, WidgetRef ref, AppDatabase db,
       {bool emptyDevice = false}) async {
     final choice = await showDialog<String>(
@@ -148,11 +210,45 @@ class ProfileSelectionScreen extends ConsumerWidget {
 class _ProfileCard extends StatelessWidget {
   final ChildProfile profile;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
-  const _ProfileCard({required this.profile, required this.onTap});
+  const _ProfileCard(
+      {required this.profile, required this.onTap, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _card(context),
+        // Caregiver options (#52): behind the profile's PIN
+        Positioned(
+          top: 2,
+          right: 2,
+          child: PopupMenuButton<String>(
+            tooltip: 'Options for ${profile.name}',
+            icon: const Icon(Icons.more_vert, color: Colors.black45),
+            onSelected: (_) => onDelete(),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.delete_outline, color: Colors.red.shade700),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text("Delete ${profile.name}'s profile")),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -338,12 +434,25 @@ class _QuickAddProfileDialogState
   int _gridSize = 9; // 3x3 default
   bool _saving = false;
   String? _photo; // picked, copied in once the profile exists (#43)
+  // Every board has its own Edit Mode PIN, chosen here (#52)
+  final _pin = TextEditingController();
+  final _pinConfirm = TextEditingController();
+  String? _pinError;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _pin.dispose();
+    _pinConfirm.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Create Child Profile'),
-      content: Column(
+      content: SingleChildScrollView(
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -400,8 +509,23 @@ class _QuickAddProfileDialogState
             'You can change this later.',
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
+          const SizedBox(height: 20),
+          const Text('Edit Mode PIN',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          const Text(
+            "4 digits, so children can't accidentally edit this board.",
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+          PinFields(
+            pin: _pin,
+            confirm: _pinConfirm,
+            error: _pinError,
+            onChanged: () => setState(() => _pinError = null),
+            onSubmitted: _save,
+          ),
         ],
-      ),
+      )),
       actions: [
         TextButton.icon(
           icon: const Icon(Icons.restore_outlined),
@@ -430,6 +554,11 @@ class _QuickAddProfileDialogState
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
+    final pinProblemText = pinProblem(_pin.text, _pinConfirm.text);
+    if (pinProblemText != null) {
+      setState(() => _pinError = pinProblemText);
+      return;
+    }
 
     setState(() => _saving = true);
 
@@ -445,6 +574,7 @@ class _QuickAddProfileDialogState
       gridColumns: Value(cols),
       gridRows: Value(cols),
     ));
+    await ref.read(pinStoreProvider).setPin(profileId, _pin.text.trim());
     if (_photo != null) {
       try {
         final dir = await ref.read(photosDirProvider)();
@@ -465,11 +595,5 @@ class _QuickAddProfileDialogState
     ));
 
     if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
   }
 }

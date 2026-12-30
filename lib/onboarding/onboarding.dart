@@ -68,4 +68,5 @@ export 'steps/step_welcome.dart';
 export 'steps/step_profile.dart';
 export 'steps/step_template.dart';
 export 'steps/step_personalize.dart';
+export 'steps/step_pin.dart';
 export 'steps/step_done.dart';

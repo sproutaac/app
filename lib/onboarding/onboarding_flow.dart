@@ -7,6 +7,7 @@ import 'steps/step_welcome.dart';
 import 'steps/step_profile.dart';
 import 'steps/step_template.dart';
 import 'steps/step_personalize.dart';
+import 'steps/step_pin.dart';
 import 'steps/step_done.dart';
 
 // ─── Onboarding Flow Shell ────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ class OnboardingFlow extends ConsumerStatefulWidget {
 class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
-  static const int _totalPages = 5;
+  static const int _totalPages = 6;
 
   void _nextPage() {
     if (_currentPage < _totalPages - 1) {
@@ -97,6 +98,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
               StepProfile(onNext: _nextPage, onBack: _previousPage),
               StepTemplate(onNext: _nextPage, onBack: _previousPage),
               StepPersonalize(onNext: _nextPage, onBack: _previousPage),
+              StepPin(onNext: _nextPage, onBack: _previousPage), // #52
               const StepDone(),
             ],
           ),

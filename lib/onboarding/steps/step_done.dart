@@ -10,6 +10,7 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
 import '../../services/contrast.dart';
+import '../../services/pin_store.dart';
 import '../../services/symbol_service.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
@@ -79,6 +80,11 @@ class _StepDoneState extends ConsumerState<StepDone>
       // tray to put where the caregiver chooses (#46)
       pendingFavorites: Value(encodePendingFavorites(state.favorites)),
     ));
+
+    // The PIN chosen in setup, kept as a hash for this profile (#52)
+    if (state.pin != null) {
+      await ref.read(pinStoreProvider).setPin(profileId, state.pin!);
+    }
 
     // 2. Create home board
     final boardId = await db.insertBoard(BoardsCompanion.insert(

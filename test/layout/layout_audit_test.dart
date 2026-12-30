@@ -298,6 +298,7 @@ void main() {
           'profile': StepProfile(onNext: () {}, onBack: () {}),
           'template': StepTemplate(onNext: () {}, onBack: () {}),
           'personalize': StepPersonalize(onNext: () {}, onBack: () {}),
+          'pin': StepPin(onNext: () {}, onBack: () {}),
           'done': const StepDone(),
         };
         for (final e in steps.entries) {

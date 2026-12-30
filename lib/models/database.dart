@@ -263,6 +263,27 @@ class AppDatabase extends _$AppDatabase {
             ]))
           .get();
 
+  /// Deletes a profile and everything that's only its: boards, buttons,
+  /// word history and predictions (#52). Its photo file and PIN are the
+  /// caller's to remove.
+  Future<void> deleteProfile(int profileId) => transaction(() async {
+        final boardIds = (await (select(boards)
+                  ..where((b) => b.childId.equals(profileId)))
+                .get())
+            .map((b) => b.id)
+            .toList();
+        await (delete(usageEvents)..where((u) => u.childId.equals(profileId)))
+            .go();
+        await (delete(predictionWeights)
+              ..where((w) => w.childId.equals(profileId)))
+            .go();
+        await (delete(boardCells)..where((c) => c.boardId.isIn(boardIds)))
+            .go();
+        await (delete(boards)..where((b) => b.childId.equals(profileId))).go();
+        await (delete(childProfiles)..where((p) => p.id.equals(profileId)))
+            .go();
+      });
+
   Future<void> deleteCell(int cellId) =>
       (delete(boardCells)..where((c) => c.id.equals(cellId))).go();
 

@@ -42,6 +42,7 @@ class ProviderContainerForTest {
 void main() {
   late MemoryBackend backend, legacy, prefs;
   PinStore store() => PinStore(backend: backend, legacy: legacy, prefs: prefs);
+  const alex = 1, sam = 2;
 
   setUp(() {
     backend = MemoryBackend();
@@ -51,43 +52,69 @@ void main() {
 
   test('a new PIN is stored as a salted hash, never as itself', () async {
     final pins = store();
-    expect(await pins.hasPin(), isFalse);
-    await pins.setPin('1234');
+    expect(await pins.hasPin(alex), isFalse);
+    await pins.setPin(alex, '1234');
 
-    final record = backend.values[PinStore.hashKey]!;
+    final record = backend.values[PinStore.profileKey(alex)]!;
     expect(record, startsWith('v1\$n\$'));
     expect(record, isNot(contains('1234')));
-    expect(await pins.verify('1234'), isTrue);
-    expect(await pins.verify('4321'), isFalse);
-    expect(await pins.verify(''), isFalse);
+    expect(await pins.verify(alex, '1234'), isTrue);
+    expect(await pins.verify(alex, '4321'), isFalse);
+    expect(await pins.verify(alex, ''), isFalse);
 
     // Same PIN, different salt
-    final other = PinStore(backend: MemoryBackend(), legacy: legacy, prefs: prefs);
-    await other.setPin('1234');
-    expect((other.backend as MemoryBackend).values[PinStore.hashKey],
-        isNot(record));
+    await pins.setPin(sam, '1234');
+    expect(backend.values[PinStore.profileKey(sam)], isNot(record));
   });
 
-  test('a fresh store reads the saved hash back', () async {
-    await store().setPin('2468');
-    final again = store();
-    expect(await again.hasPin(), isTrue);
-    expect(await again.verify('2468'), isTrue);
+  test('each profile has its own PIN (#52)', () async {
+    final pins = store();
+    await pins.setPin(alex, '1111');
+    await pins.setPin(sam, '2222');
+    expect(await pins.verify(alex, '1111'), isTrue);
+    expect(await pins.verify(alex, '2222'), isFalse);
+    expect(await pins.verify(sam, '2222'), isTrue);
+    expect(await pins.hasPin(3), isFalse, reason: 'a third profile has none');
+
+    // Changing one leaves the other
+    await pins.setPin(alex, '3333');
+    expect(await store().verify(alex, '3333'), isTrue);
+    expect(await store().verify(sam, '2222'), isTrue);
+  });
+
+  test('forgetting a profile removes only its PIN', () async {
+    final pins = store();
+    await pins.setPin(alex, '1111');
+    await pins.setPin(sam, '2222');
+    await pins.forget(alex);
+    expect(await store().hasPin(alex), isFalse);
+    expect(await store().verify(sam, '2222'), isTrue);
+  });
+
+  test("profiles from before #52 keep the device's PIN until changed",
+      () async {
+    legacy.values[PinStore.legacyKey] = '1234'; // v0.1.x
+    expect(await store().verify(alex, '1234'), isTrue);
+    expect(await store().verify(sam, '1234'), isTrue);
+
+    await store().setPin(alex, '9999');
+    expect(await store().verify(alex, '9999'), isTrue);
+    expect(await store().verify(alex, '1234'), isFalse);
+    expect(await store().verify(sam, '1234'), isTrue);
   });
 
   test('a v0.1.x PIN moves over once and the old item is deleted', () async {
     legacy.values[PinStore.legacyKey] = '1234';
     final pins = store();
 
-    expect(await pins.hasPin(), isTrue);
-    expect(await pins.verify('1234'), isTrue);
+    expect(await pins.hasPin(alex), isTrue);
+    expect(await pins.verify(alex, '1234'), isTrue);
     expect(legacy.values, isEmpty, reason: 'old plain-text PIN deleted');
     expect(backend.values[PinStore.hashKey], isNot(contains('1234')));
 
     // A new app launch never touches the old storage again (no prompts)
     final readsBefore = legacy.reads;
-    final next = store();
-    expect(await next.verify('1234'), isTrue);
+    expect(await store().verify(alex, '1234'), isTrue);
     expect(legacy.reads, readsBefore);
   });
 
@@ -96,40 +123,40 @@ void main() {
     legacy.failReads = true; // Deny on the Keychain prompt
     final pins = store();
 
-    expect(await pins.hasPin(), isFalse);
+    expect(await pins.hasPin(alex), isFalse);
     // Asked only once: opening Edit Mode again doesn't prompt again
     final reads = legacy.reads;
-    expect(await store().hasPin(), isFalse);
+    expect(await store().hasPin(alex), isFalse);
     expect(legacy.reads, reads);
 
-    await pins.setPin('5555');
-    expect(await store().verify('5555'), isTrue);
+    await pins.setPin(alex, '5555');
+    expect(await store().verify(alex, '5555'), isTrue);
   });
 
   test('a PIN that moved over still works if the old item cannot be deleted',
       () async {
     legacy.values[PinStore.legacyKey] = '1234';
     legacy.failDeletes = true;
-    expect(await store().verify('1234'), isTrue);
-    expect(await store().verify('1234'), isTrue);
+    expect(await store().verify(alex, '1234'), isTrue);
+    expect(await store().verify(alex, '1234'), isTrue);
   });
 
   test('a v0.1.x PIN with letters still unlocks, and says so', () async {
     legacy.values[PinStore.legacyKey] = 'ab12';
     final pins = store();
-    expect(await pins.savedPinHasLetters(), isTrue);
-    expect(await pins.verify('ab12'), isTrue);
-    expect(await pins.verify('1234'), isFalse);
+    expect(await pins.savedPinHasLetters(alex), isTrue);
+    expect(await pins.verify(alex, 'ab12'), isTrue);
+    expect(await pins.verify(alex, '1234'), isFalse);
 
-    await pins.setPin('1234');
-    expect(await pins.savedPinHasLetters(), isFalse);
+    await pins.setPin(alex, '1234');
+    expect(await pins.savedPinHasLetters(alex), isFalse);
   });
 
   test('with nothing saved anywhere there is no PIN', () async {
     final pins = store();
-    expect(await pins.hasPin(), isFalse);
-    expect(await pins.verify('1234'), isFalse);
-    expect(await pins.savedPinHasLetters(), isFalse);
+    expect(await pins.hasPin(alex), isFalse);
+    expect(await pins.verify(alex, '1234'), isFalse);
+    expect(await pins.savedPinHasLetters(alex), isFalse);
   });
 
   group('the real backends', () {
@@ -143,21 +170,25 @@ void main() {
     test('macOS keeps the hash in preferences, not the Keychain', () async {
       mockSecureStorage(storedPin: '1234');
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      final container = ProviderContainerForTest();
-      final pins = container.read();
-      expect(await pins.verify('1234'), isTrue);
+      final pins = ProviderContainerForTest().read();
+      expect(await pins.verify(alex, '1234'), isTrue);
+      await pins.setPin(sam, '2222');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(PinStore.hashKey), startsWith('v1\$n\$'));
+      expect(prefs.getString(PinStore.profileKey(sam)), startsWith('v1\$n\$'));
     });
 
     test('iOS and Android keep the hash in secure storage', () async {
       mockSecureStorage(storedPin: '1234');
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       final pins = ProviderContainerForTest().read();
-      expect(await pins.verify('1234'), isTrue);
+      expect(await pins.verify(alex, '1234'), isTrue);
+      await pins.setPin(sam, '2222');
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(PinStore.hashKey), isNull);
       expect(await legacySecureStorage.read(key: PinStore.hashKey),
+          startsWith('v1\$n\$'));
+      expect(await legacySecureStorage.read(key: PinStore.profileKey(sam)),
           startsWith('v1\$n\$'));
     });
   });
