@@ -19,12 +19,22 @@ class AacSymbol {
   final String? localPath;
   final String source; // 'opensymbols' | 'bundled' | 'custom'
 
+  /// ARASAAC's word type for the label: 1 proper noun, 2 common noun,
+  /// 3 verb, 4 describing word, 5 social, 6 other. Sets a new button's
+  /// color (#48). Null for symbols cached before it was kept.
+  final int? wordType;
+
+  /// ARASAAC's categories, e.g. "family" (tells people from things)
+  final List<String> categories;
+
   const AacSymbol({
     required this.id,
     required this.label,
     required this.imageUrl,
     this.localPath,
     required this.source,
+    this.wordType,
+    this.categories = const [],
   });
 
   bool get isAvailableOffline => localPath != null;
@@ -35,11 +45,17 @@ class AacSymbol {
     final label = keywords.isNotEmpty
         ? keywords[0]['keyword'] as String
         : id;
+    final type = keywords.isNotEmpty ? keywords[0]['type'] : null;
     return AacSymbol(
       id: id,
       label: label,
       imageUrl: 'https://static.arasaac.org/pictograms/$id/${id}_500.png',
       source: 'arasaac',
+      wordType: type is int ? type : null,
+      categories: [
+        for (final c in (json['categories'] as List<dynamic>? ?? const []))
+          if (c is String) c,
+      ],
     );
   }
 
@@ -49,6 +65,8 @@ class AacSymbol {
         'imageUrl': imageUrl,
         'localPath': localPath,
         'source': source,
+        if (wordType != null) 'wordType': wordType,
+        if (categories.isNotEmpty) 'categories': categories,
       };
 
   factory AacSymbol.fromJson(Map<String, dynamic> json) => AacSymbol(
@@ -57,6 +75,11 @@ class AacSymbol {
         imageUrl: json['imageUrl'] as String,
         localPath: json['localPath'] as String?,
         source: json['source'] as String,
+        wordType: json['wordType'] as int?,
+        categories: [
+          for (final c in (json['categories'] as List<dynamic>? ?? const []))
+            if (c is String) c,
+        ],
       );
 }
 

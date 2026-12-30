@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_theme.dart';
 import '../../models/database.dart';
+import '../../services/card_style.dart';
 import '../../widgets/symbol/symbol_picker.dart';
 
 class CellEditorSheet extends StatefulWidget {
@@ -55,6 +56,17 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
 
   /// The word was typed here, so picking a picture leaves it alone
   bool _labelTyped = false;
+
+  /// A color was chosen here, so picking a picture leaves it alone
+  bool _colorPicked = false;
+
+  /// A new picture brings the word's usual color, as Add a word does (#48)
+  Future<void> _followColor(SymbolResult symbol) async {
+    if (_colorPicked) return;
+    final style = (await CardStyler.load()).styleFor(symbol);
+    if (!mounted || _colorPicked || _symbolId != symbol.id) return;
+    setState(() => _bgColor = _parseColor(style.backgroundColor));
+  }
 
   bool get _hasPicture =>
       _customImagePath != null || (_symbolUrl?.isNotEmpty ?? false);
@@ -102,15 +114,18 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
 
   // Extracts RGB as '#RRGGBB'.
   String _colorToHex(Color c) {
-    final r = c.r.round().toRadixString(16).padLeft(2, '0');
-    final g = c.g.round().toRadixString(16).padLeft(2, '0');
-    final b = c.b.round().toRadixString(16).padLeft(2, '0');
+    // Color.r/g/b are 0–1; rounding them as they were saved near-black (#49)
+    String two(double v) =>
+        (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+    final r = two(c.r);
+    final g = two(c.g);
+    final b = two(c.b);
     return '#$r$g$b'.toUpperCase();
   }
 
   // Pick white or black text based on background luminance.
-  String get _textColorHex =>
-      _bgColor.computeLuminance() < 0.3 ? '#FFFFFF' : '#000000';
+  // White or near-black, whichever reads better (same rule as Add a word)
+  String get _textColorHex => CardStyler.readableTextOn(_colorToHex(_bgColor));
 
   Future<void> _save() async {
     final label = _labelController.text.trim();
@@ -300,6 +315,7 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
                   if (!_labelTyped || _labelController.text.trim().isEmpty) {
                     _labelController.text = symbol.label;
                   }
+                  _followColor(symbol);
                 }),
               ),
             ],
@@ -330,7 +346,10 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
               children: FitzgeraldColors.presets.map((color) {
                 final selected = _bgColor.toARGB32() == color.toARGB32();
                 return GestureDetector(
-                  onTap: () => setState(() => _bgColor = color),
+                  onTap: () => setState(() {
+                    _bgColor = color;
+                    _colorPicked = true;
+                  }),
                   child: Container(
                     width: 36,
                     height: 36,

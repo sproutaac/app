@@ -18,13 +18,15 @@ import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
+import '../../services/card_style.dart';
 import '../../services/pin_store.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
 import '../../widgets/grid/communication_grid.dart' show CellLabel, SymbolImage;
 import '../../widgets/grid/grid_fit.dart';
-import '../../widgets/symbol/symbol_picker.dart' show SymbolResult;
+import '../../widgets/symbol/symbol_picker.dart'
+    show SymbolPicker, SymbolResult;
 
 class EditorScreen extends ConsumerStatefulWidget {
   final Board board;
@@ -46,6 +48,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   late List<SymbolResult> _favorites =
       decodePendingFavorites(widget.profile.pendingFavorites);
   StreamSubscription<ChildProfile?>? _profileSub;
+  final _gridKey = GlobalKey<_EditableGridState>();
 
   @override
   void initState() {
@@ -151,6 +154,26 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ],
         ),
         actions: [
+          // Add a word (#48): the label where there's room, the icon on phones
+          if (_unlocked && MediaQuery.sizeOf(context).width >= 600)
+            TextButton.icon(
+              key: const Key('add-word'),
+              icon: const Icon(Icons.add, color: AppColors.editModeBannerText),
+              label: const Text(
+                'Add a word',
+                style: TextStyle(
+                    color: AppColors.editModeBannerText,
+                    fontWeight: FontWeight.w700),
+              ),
+              onPressed: () => _gridKey.currentState?.addWord(),
+            )
+          else if (_unlocked)
+            IconButton(
+              key: const Key('add-word'),
+              tooltip: 'Add a word',
+              icon: const Icon(Icons.add, color: AppColors.editModeBannerText),
+              onPressed: () => _gridKey.currentState?.addWord(),
+            ),
           if (_unlocked)
             PopupMenuButton<String>(
               tooltip: 'More options',
@@ -253,6 +276,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         return const Center(child: CircularProgressIndicator());
                       }
                       return _EditableGrid(
+                        key: _gridKey,
                         cells: snapshot.data!,
                         board: widget.board,
                         db: db,
@@ -285,12 +309,90 @@ class _MovingCell extends _Placing {
   String get label => cell.label;
 }
 
+/// A symbol becoming a button: a favorite from the tray (#46) or a word
+/// found with Add a word (#48)
 class _PlacingFavorite extends _Placing {
-  const _PlacingFavorite(this.symbol);
+  const _PlacingFavorite(this.symbol, {this.fromTray = true});
   final SymbolResult symbol;
+  final bool fromTray;
   @override
   String get label => symbol.label;
 }
+
+/// What the Add a word dialog returns
+sealed class _AddChoice {
+  const _AddChoice();
+}
+
+class _AddPicked extends _AddChoice {
+  const _AddPicked(this.symbol);
+  final SymbolResult symbol;
+}
+
+class _AddByHand extends _AddChoice {
+  const _AddByHand();
+}
+
+/// Add a word (#48): search, pick, and the button is made with the same
+/// defaults setup uses. [spot] is true when an empty spot was tapped, which
+/// also offers the full form.
+Future<_AddChoice?> _askForWord(BuildContext context, {bool spot = false}) =>
+    showDialog<_AddChoice>(
+      context: context,
+      builder: (context) => Dialog(
+        key: const Key('add-word-dialog'),
+        insetPadding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Add a word',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  spot
+                      ? 'Search, then pick a picture. The button is set up '
+                          'for you; tap it later to fine-tune.'
+                      : 'Search, pick a picture, then tap the spot for it. '
+                          'The button is set up for you; tap it later to '
+                          'fine-tune.',
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 12),
+                SymbolPicker(
+                  autofocus: true,
+                  onSelected: (s) => Navigator.pop(context, _AddPicked(s)),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    if (spot)
+                      Flexible(
+                        child: TextButton(
+                          onPressed: () =>
+                              Navigator.pop(context, const _AddByHand()),
+                          child: const Text('Set it up by hand'),
+                        ),
+                      ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
 
 /// Drag on touch screens starts with a press and hold, so a tap still opens
 /// the button; with a mouse, dragging starts as soon as it moves.
@@ -306,6 +408,7 @@ class _EditableGrid extends StatefulWidget {
   final List<SymbolResult> favorites;
 
   const _EditableGrid({
+    super.key,
     required this.cells,
     required this.board,
     required this.db,
@@ -358,19 +461,23 @@ class _EditableGridState extends State<_EditableGrid> {
               : 'Swapped “${cell.label}” and “${there.label}”',
           undo: () => db.placeCell(cell.id, fromRow, fromCol),
         );
-      case _PlacingFavorite(:final symbol):
+      case _PlacingFavorite(:final symbol, :final fromTray):
         if (there != null && !await _confirmReplace(there, symbol)) return;
         final before = widget.favorites;
+        final style = (await CardStyler.load()).styleFor(symbol);
         final id = await db.placeSymbol(widget.board.id, row, col,
             label: symbol.label,
             symbolId: symbol.id,
-            symbolUrl: symbol.imageUrl);
-        await db.setPendingFavorites(
-            widget.profileId,
-            encodePendingFavorites([
-              for (final f in before)
-                if (f.id != symbol.id) f
-            ]));
+            symbolUrl: symbol.imageUrl,
+            backgroundColor: style.backgroundColor,
+            textColor: style.textColor,
+            speakText: style.speakText);
+        if (fromTray) {
+          await db.setPendingFavorites(
+              widget.profileId,
+              encodePendingFavorites(
+                  [for (final f in before) if (f.id != symbol.id) f]));
+        }
         _say(
           there == null
               ? 'Added “${symbol.label}” to the board'
@@ -381,10 +488,35 @@ class _EditableGridState extends State<_EditableGrid> {
             } else {
               await db.upsertCell(there.toCompanion(true));
             }
-            await db.setPendingFavorites(
-                widget.profileId, encodePendingFavorites(before));
+            if (fromTray) {
+              await db.setPendingFavorites(
+                  widget.profileId, encodePendingFavorites(before));
+            }
           },
         );
+    }
+  }
+
+  /// Add a word from Edit Mode's bar: search, then tap the spot
+  Future<void> addWord() async {
+    final choice = await _askForWord(context);
+    if (choice is _AddPicked && mounted) {
+      setState(
+          () => _placing = _PlacingFavorite(choice.symbol, fromTray: false));
+    }
+  }
+
+  /// An empty spot tapped: search, and the button goes right there
+  Future<void> _addAt(int row, int col, VoidCallback byHand) async {
+    final choice = await _askForWord(context, spot: true);
+    if (!mounted) return;
+    switch (choice) {
+      case _AddPicked(:final symbol):
+        await _place(_PlacingFavorite(symbol, fromTray: false), row, col);
+      case _AddByHand():
+        byHand();
+      case null:
+        break;
     }
   }
 
@@ -394,7 +526,7 @@ class _EditableGridState extends State<_EditableGrid> {
       builder: (context) => AlertDialog(
         title: Text('Replace “${there.label}” with “${symbol.label}”?'),
         content: Text(
-            'The button keeps its spot and color. “${there.label}” comes off '
+            'The new button takes this spot. “${there.label}” comes off '
             'the board.'),
         actions: [
           TextButton(
@@ -525,6 +657,7 @@ class _EditableGridState extends State<_EditableGrid> {
                       onTap: placing == null
                           ? null
                           : () => _place(placing, row, col),
+                      onAddHere: (byHand) => _addAt(row, col, byHand),
                       onStartMove: (c) =>
                           setState(() => _placing = _MovingCell(c)),
                     ),
@@ -682,6 +815,10 @@ class _EditableCell extends StatelessWidget {
   /// "Move or swap" in the editor: choose the new spot by tapping
   final void Function(BoardCell cell)? onStartMove;
 
+  /// An empty spot tapped: Add a word there; its argument opens the full
+  /// form instead
+  final void Function(VoidCallback byHand)? onAddHere;
+
   const _EditableCell({
     super.key,
     required this.cell,
@@ -692,6 +829,7 @@ class _EditableCell extends StatelessWidget {
     this.highlighted = false,
     this.onTap,
     this.onStartMove,
+    this.onAddHere,
   });
 
   Color _parseColor(String hex) {
@@ -738,7 +876,10 @@ class _EditableCell extends StatelessWidget {
     final tap = onTap ?? () => _openEditor(context);
     if (cell == null) {
       return GestureDetector(
-        onTap: tap,
+        onTap: onTap ??
+            (onAddHere == null
+                ? tap
+                : () => onAddHere!(() => _openEditor(context))),
         child: _outlined(Container(
           decoration: BoxDecoration(
             color: Colors.grey.shade100,

@@ -13,6 +13,9 @@ import 'package:sprout_aac/main.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/models/pending_favorites.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sprout_aac/services/card_style.dart';
+import 'package:sprout_aac/services/symbol_service.dart';
 import 'package:sprout_aac/widgets/symbol/symbol_picker.dart';
 
 import '../helpers/test_helpers.dart';
@@ -26,6 +29,13 @@ void main() {
   late AppDatabase db;
   late int profileId;
   late Board board;
+
+  // Load the starter boards (for new buttons' colors) once, outside the
+  // tests' fake clock
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await CardStyler.load();
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -77,8 +87,30 @@ void main() {
       board = (await db.watchBoardsForChild(profileId).first).first;
     });
     final profile = (await t.runAsync(() => db.getAllProfiles()))!.single;
+    final symbols = MockSymbolService();
+    stubSymbolService(symbols);
+    when(() => symbols.search('pizza')).thenAnswer((_) async => const [
+          AacSymbol(
+              id: '55',
+              label: 'pizza',
+              imageUrl: '',
+              source: 'arasaac',
+              wordType: 2,
+              categories: ['traditional dish']),
+        ]);
+    when(() => symbols.search('run')).thenAnswer((_) async => const [
+          AacSymbol(
+              id: '66',
+              label: 'run',
+              imageUrl: '',
+              source: 'arasaac',
+              wordType: 3),
+        ]);
     await t.pumpWidget(ProviderScope(
-      overrides: [dbProvider.overrideWithValue(db)],
+      overrides: [
+        dbProvider.overrideWithValue(db),
+        symbolServiceProvider.overrideWithValue(symbols),
+      ],
       child: MaterialApp(home: EditorScreen(board: board, profile: profile)),
     ));
     await t.pump(const Duration(milliseconds: 300));
@@ -198,6 +230,74 @@ void main() {
       await t.tap(slot(0, 1));
       await t.pumpAndSettle();
       expect(find.text('Edit Cell'), findsOneWidget);
+      expect(await layout(t), {'0,0': 'want', '0,1': 'go', '1,0': 'eat'});
+      await close(t);
+    });
+  });
+
+  Future<BoardCell> cellAt(WidgetTester t, int r, int c) async =>
+      (await t.runAsync(() => db.getCellsForBoard(board.id)))!
+          .firstWhere((x) => x.rowIndex == r && x.colIndex == c);
+
+  Future<void> search(WidgetTester t, String q) async {
+    await t.enterText(
+        find.descendant(
+            of: find.byKey(const Key('add-word-dialog')),
+            matching: find.byType(TextField)),
+        q);
+    await settle(t);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.text(q).last);
+    await t.pump(const Duration(milliseconds: 300));
+    await settle(t);
+  }
+
+  group('Add a word (#48)', () {
+    testWidgets('tap an empty spot, search, pick: a ready-made button there',
+        (t) async {
+      await open(t);
+      await t.tap(slot(2, 2));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('add-word-dialog')), findsOneWidget);
+      await search(t, 'pizza');
+
+      final c = await cellAt(t, 2, 2);
+      expect((c.label, c.symbolId, c.actionType), ('pizza', '55', 'speak'));
+      expect(c.backgroundColor, StarterColors.things);
+      expect(c.textColor, '#1C1C1A');
+      expect(find.text('Added “pizza” to the board'), findsOneWidget);
+
+      await t.tap(find.text('Undo'));
+      await settle(t);
+      expect(await layout(t), {'0,0': 'want', '0,1': 'go', '1,0': 'eat'});
+      await close(t);
+    });
+
+    testWidgets('from the bar: search, pick, then tap the spot', (t) async {
+      await open(t);
+      await t.tap(find.byKey(const Key('add-word')));
+      await t.pump(const Duration(milliseconds: 300));
+      await search(t, 'run');
+      expect(find.text('Tap the spot for “run”'), findsOneWidget);
+
+      // On a button: asks, then replaces it with the new word's look
+      await t.tap(slot(1, 0));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Replace “eat” with “run”?'), findsOneWidget);
+      await t.tap(find.text('Replace'));
+      await settle(t);
+      final c = await cellAt(t, 1, 0);
+      expect((c.label, c.backgroundColor), ('run', StarterColors.actions));
+      await close(t);
+    });
+
+    testWidgets('Cancel adds nothing', (t) async {
+      await open(t);
+      await t.tap(slot(2, 2));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.text('Cancel'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('add-word-dialog')), findsNothing);
       expect(await layout(t), {'0,0': 'want', '0,1': 'go', '1,0': 'eat'});
       await close(t);
     });

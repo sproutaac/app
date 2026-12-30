@@ -28,10 +28,16 @@ class SymbolResult {
   final String label;
   final String imageUrl;
 
+  /// ARASAAC word type and categories, for a new button's color (#48)
+  final int? wordType;
+  final List<String> categories;
+
   const SymbolResult({
     required this.id,
     required this.label,
     required this.imageUrl,
+    this.wordType,
+    this.categories = const [],
   });
 }
 
@@ -43,7 +49,12 @@ final symbolSearchProvider =
   final service = ref.read(symbolServiceProvider);
   final symbols = await service.search(query.trim());
   return symbols
-      .map((s) => SymbolResult(id: s.id, label: s.label, imageUrl: s.imageUrl))
+      .map((s) => SymbolResult(
+          id: s.id,
+          label: s.label,
+          imageUrl: s.imageUrl,
+          wordType: s.wordType,
+          categories: s.categories))
       .toList();
 });
 
@@ -58,10 +69,14 @@ class SymbolPicker extends ConsumerStatefulWidget {
   /// cannot be tapped again.
   final Set<String> selectedIds;
 
+  /// Put the cursor in the search box straight away
+  final bool autofocus;
+
   const SymbolPicker({
     super.key,
     required this.onSelected,
     this.selectedIds = const {},
+    this.autofocus = false,
   });
 
   @override
@@ -90,6 +105,7 @@ class _SymbolPickerState extends ConsumerState<SymbolPicker> {
         // ── Search field ─────────────────────────────────────────────────────
         TextField(
           controller: _controller,
+          autofocus: widget.autofocus,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
             hintText: 'Search symbols (e.g. "dog", "swimming")',

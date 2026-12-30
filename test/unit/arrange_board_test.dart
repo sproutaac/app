@@ -81,17 +81,20 @@ void main() {
   });
 
   group('placeSymbol', () {
-    test('onto a button replaces the word but keeps spot and color', () async {
+    test('onto a button replaces it in the same spot, with the new look', () async {
       final eat = await cell(1, 1, 'eat',
           color: '#F5A623', photo: '/x/eat.jpg', speak: 'I am hungry');
       final id = await db.placeSymbol(boardId, 1, 1,
-          label: 'pizza', symbolId: '123', symbolUrl: 'https://x/123.png');
+          label: 'pizza', symbolId: '123', symbolUrl: 'https://x/123.png',
+          backgroundColor: '#FFA726',
+          textColor: '#1C1C1A');
       expect(id, eat);
       final c = (await db.getCellsForBoard(boardId)).single;
       expect(c.label, 'pizza');
       expect(c.symbolId, '123');
       expect(c.symbolUrl, 'https://x/123.png');
-      expect(c.backgroundColor, '#F5A623');
+      expect(c.backgroundColor, '#FFA726', reason: "the new word's color");
+      expect(c.textColor, '#1C1C1A');
       expect(c.customImagePath, isNull, reason: 'the old photo would show');
       expect(c.speakText, isNull, reason: 'it would say the old word');
       expect(c.actionType, 'speak');
@@ -100,7 +103,9 @@ void main() {
     test('onto an empty spot makes a new button', () async {
       await cell(0, 0, 'want');
       await db.placeSymbol(boardId, 2, 0,
-          label: 'grandma', symbolId: '9', symbolUrl: 'https://x/9.png');
+          label: 'grandma', symbolId: '9', symbolUrl: 'https://x/9.png',
+          backgroundColor: '#FFD54F',
+          textColor: '#1C1C1A');
       expect(await layout(), {'0,0': 'want', '2,0': 'grandma'});
     });
   });

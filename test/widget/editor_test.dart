@@ -16,12 +16,20 @@ import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/widgets/grid/communication_grid.dart' show SymbolImage;
 import 'package:sprout_aac/screens/editor/cell_editor_sheet.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
+import 'package:sprout_aac/services/card_style.dart';
 import 'package:sprout_aac/services/symbol_service.dart';
 import 'package:sprout_aac/widgets/symbol/symbol_picker.dart';
 
 import '../helpers/test_helpers.dart';
 
 void main() {
+  // The starter boards (new buttons' colors, #48), loaded outside the fake
+  // clock of testWidgets
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await CardStyler.load();
+  });
+
   late AppDatabase db;
   late MockSymbolService symbols;
   late ChildProfile profile;
@@ -244,6 +252,50 @@ void main() {
               .controller!
               .text,
           'my snack');
+    });
+
+    testWidgets("a new picture brings its word's usual color (#48)",
+        (tester) async {
+      final cell = await existing();
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      await pickPizza(tester);
+      await tester.runAsync(() => Future.delayed(Duration.zero));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      final saved = (await db.getCellsForBoard(board.id)).single;
+      expect(saved.backgroundColor, StarterColors.things);
+      expect(saved.textColor, '#1C1C1A');
+    });
+
+    testWidgets(
+        'the chosen color is the one saved, and a new picture keeps it (#49)',
+        (tester) async {
+      final cell = await existing();
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      await tester.dragUntilVisible(find.text('Color'),
+          find.byType(SingleChildScrollView), const Offset(0, -100));
+      await tester.pump();
+      // The second preset: the Fitzgerald verbs green, #16A34A
+      await tester.tap(find
+          .descendant(
+              of: find.byType(Wrap), matching: find.byType(GestureDetector))
+          .at(1));
+      await tester.pump();
+      await tester.dragUntilVisible(find.byIcon(Icons.search),
+          find.byType(SingleChildScrollView), const Offset(0, 100));
+      await pickPizza(tester);
+      await tester.runAsync(() => Future.delayed(Duration.zero));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      final saved = (await db.getCellsForBoard(board.id)).single;
+      expect(saved.backgroundColor, '#16A34A');
+      expect(saved.label, 'pizza');
     });
 
     testWidgets("a new picture replaces the button's own photo",
@@ -833,14 +885,19 @@ void main() {
       await driftFlush(tester);
     });
 
-    testWidgets('tapping an empty slot opens CellEditorSheet for a new cell',
+    testWidgets(
+        'tapping an empty slot offers Add a word, and the full form by hand',
         (tester) async {
       await unlockViaSetPin(tester);
 
-      // All 9 slots are empty — tap any add-icon slot (fires _openEditor, line 270)
+      // All 9 slots are empty: tapping one opens Add a word (#48)
       await tester.tap(find.byIcon(Icons.add_rounded).first);
-      await tester.pump(const Duration(milliseconds: 200)); // bottom-sheet animation
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('add-word-dialog')), findsOneWidget);
 
+      await tester.tap(find.text('Set it up by hand'));
+      await tester.pump(const Duration(milliseconds: 300)); // dialog out
+      await tester.pump(const Duration(milliseconds: 300)); // sheet in
       expect(find.text('New Cell'), findsOneWidget);
       await driftFlush(tester);
     });

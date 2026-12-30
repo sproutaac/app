@@ -277,13 +277,16 @@ class AppDatabase extends _$AppDatabase {
                 updatedAt: Value(now)));
       });
 
-  /// Puts a symbol at [row], [col] (#46): replaces the word on the button
-  /// there, keeping its color, or makes a new button in an empty spot.
-  /// Returns the button's id.
+  /// Puts a symbol at [row], [col] (#46, #48): replaces the button there
+  /// (same spot, new word, picture and default look) or makes a new button
+  /// in an empty spot. Returns the button's id.
   Future<int> placeSymbol(int boardId, int row, int col,
           {required String label,
           required String symbolId,
-          required String symbolUrl}) =>
+          required String symbolUrl,
+          required String backgroundColor,
+          required String textColor,
+          String? speakText}) =>
       transaction(() async {
         final there = await (select(boardCells)
               ..where((c) =>
@@ -298,7 +301,9 @@ class AppDatabase extends _$AppDatabase {
             symbolId: Value(symbolId),
             symbolUrl: Value(symbolUrl),
             customImagePath: const Value(null),
-            speakText: const Value(null),
+            speakText: Value(speakText),
+            backgroundColor: Value(backgroundColor),
+            textColor: Value(textColor),
             actionType: const Value('speak'),
             targetBoardId: const Value(null),
             updatedAt: Value(DateTime.now()),
@@ -312,6 +317,9 @@ class AppDatabase extends _$AppDatabase {
           label: label,
           symbolId: Value(symbolId),
           symbolUrl: Value(symbolUrl),
+          backgroundColor: Value(backgroundColor),
+          textColor: Value(textColor),
+          speakText: Value(speakText),
         ));
       });
 
