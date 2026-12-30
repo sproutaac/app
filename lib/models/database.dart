@@ -35,6 +35,11 @@ class ChildProfiles extends Table {
   // caregiver turns it on in Edit Mode. Added in schema version 2.
   BoolColumn get showPredictions =>
       boolean().withDefault(const Constant(false))();
+
+  // Favorites picked in setup that aren't on the board yet (#46), as a JSON
+  // list of {id, label, imageUrl}; Edit Mode shows them in a tray to place.
+  // Added in schema version 3.
+  TextColumn get pendingFavorites => text().nullable()();
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt =>
@@ -148,7 +153,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -157,6 +162,10 @@ class AppDatabase extends _$AppDatabase {
           // v2 (#19): per-profile prediction strip setting
           if (from < 2) {
             await m.addColumn(childProfiles, childProfiles.showPredictions);
+          }
+          // v3 (#46): favorites from setup waiting to be placed
+          if (from < 3) {
+            await m.addColumn(childProfiles, childProfiles.pendingFavorites);
           }
         },
       );
@@ -183,6 +192,11 @@ class AppDatabase extends _$AppDatabase {
       (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
           ChildProfilesCompanion(
               avatarPath: Value(path), updatedAt: Value(DateTime.now())));
+
+  Future<void> setPendingFavorites(int profileId, String? json) =>
+      (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
+          ChildProfilesCompanion(
+              pendingFavorites: Value(json), updatedAt: Value(DateTime.now())));
 
   Future<void> setShowPredictions(int profileId, bool show) =>
       (update(childProfiles)..where((p) => p.id.equals(profileId))).write(
@@ -233,6 +247,73 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteCell(int cellId) =>
       (delete(boardCells)..where((c) => c.id.equals(cellId))).go();
+
+  /// Puts a button at [row], [col] on its board (#45). If another button is
+  /// there, the two swap places; nothing else moves. Only a caregiver does
+  /// this, in Edit Mode, so buttons still never move on their own.
+  Future<void> placeCell(int cellId, int row, int col) => transaction(() async {
+        final cell = await (select(boardCells)
+              ..where((c) => c.id.equals(cellId)))
+            .getSingle();
+        if (cell.rowIndex == row && cell.colIndex == col) return;
+        final there = await (select(boardCells)
+              ..where((c) =>
+                  c.boardId.equals(cell.boardId) &
+                  c.rowIndex.equals(row) &
+                  c.colIndex.equals(col)))
+            .getSingleOrNull();
+        final now = DateTime.now();
+        if (there != null) {
+          await (update(boardCells)..where((c) => c.id.equals(there.id)))
+              .write(BoardCellsCompanion(
+                  rowIndex: Value(cell.rowIndex),
+                  colIndex: Value(cell.colIndex),
+                  updatedAt: Value(now)));
+        }
+        await (update(boardCells)..where((c) => c.id.equals(cellId))).write(
+            BoardCellsCompanion(
+                rowIndex: Value(row),
+                colIndex: Value(col),
+                updatedAt: Value(now)));
+      });
+
+  /// Puts a symbol at [row], [col] (#46): replaces the word on the button
+  /// there, keeping its color, or makes a new button in an empty spot.
+  /// Returns the button's id.
+  Future<int> placeSymbol(int boardId, int row, int col,
+          {required String label,
+          required String symbolId,
+          required String symbolUrl}) =>
+      transaction(() async {
+        final there = await (select(boardCells)
+              ..where((c) =>
+                  c.boardId.equals(boardId) &
+                  c.rowIndex.equals(row) &
+                  c.colIndex.equals(col)))
+            .getSingleOrNull();
+        if (there != null) {
+          await (update(boardCells)..where((c) => c.id.equals(there.id)))
+              .write(BoardCellsCompanion(
+            label: Value(label),
+            symbolId: Value(symbolId),
+            symbolUrl: Value(symbolUrl),
+            customImagePath: const Value(null),
+            speakText: const Value(null),
+            actionType: const Value('speak'),
+            targetBoardId: const Value(null),
+            updatedAt: Value(DateTime.now()),
+          ));
+          return there.id;
+        }
+        return into(boardCells).insert(BoardCellsCompanion.insert(
+          boardId: boardId,
+          rowIndex: row,
+          colIndex: col,
+          label: label,
+          symbolId: Value(symbolId),
+          symbolUrl: Value(symbolUrl),
+        ));
+      });
 
   // ── Usage & Prediction ─────────────────────────────────────
 

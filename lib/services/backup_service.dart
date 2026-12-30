@@ -36,7 +36,9 @@ const backupFormat = 'sprout-backup';
 /// the old shape.
 ///   1 — first version (#18)
 ///   2 — profiles gain `showPredictions` (#19)
-const backupVersion = 2;
+///   3 — profiles gain `pendingFavorites` (#46); nullable, so older files
+///       need no change
+const backupVersion = 3;
 
 const backupExtension = 'sprout';
 

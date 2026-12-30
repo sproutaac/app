@@ -193,6 +193,19 @@ void main() {
         note('editor 5x5',
             'cell ${ec.toStringAsFixed(0)}pt${ec < 59.5 ? ' BELOW 60' : ''}');
 
+        // With the favorites tray from setup showing (#46)
+        await t.runAsync(() => db.setPendingFavorites(
+            profiles[2].id,
+            '[{"id":"1","label":"grandma","imageUrl":"https://x/1.png"},'
+            '{"id":"2","label":"strawberries","imageUrl":"https://x/2.png"},'
+            '{"id":"3","label":"trampoline","imageUrl":"https://x/3.png"}]'));
+        await settle();
+        expect(find.byKey(const Key('favorites-tray')), findsOneWidget);
+        final gt = t.getSize(find.byType(GridView));
+        final et = (gt.width - 16) / 5;
+        note('editor 5x5 + favorites',
+            'cell ${et.toStringAsFixed(0)}pt${et < 59.5 ? ' BELOW 60' : ''}');
+
         await t.pumpWidget(const SizedBox());
         await t.pump(Duration.zero);
         await t.runAsync(db.close);
@@ -220,8 +233,26 @@ void main() {
                         context: context,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
+                        // An existing button: the header has Move or swap
+                        // and Delete next to the title
                         builder: (_) => CellEditorSheet(
-                            cell: null, row: 0, col: 0, boardId: 1, db: db),
+                            cell: BoardCell(
+                                id: 1,
+                                boardId: 1,
+                                rowIndex: 0,
+                                colIndex: 0,
+                                label: 'bathroom',
+                                backgroundColor: '#4A90D9',
+                                textColor: '#FFFFFF',
+                                fontSize: 16,
+                                actionType: 'speak',
+                                isVisible: true,
+                                updatedAt: DateTime(2026)),
+                            row: 0,
+                            col: 0,
+                            boardId: 1,
+                            db: db,
+                            onMove: () {}),
                       ),
                       child: const Text('open'),
                     ),

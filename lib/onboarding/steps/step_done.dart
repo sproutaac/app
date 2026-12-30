@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../main.dart';
 import '../../models/database.dart';
+import '../../models/pending_favorites.dart';
 import '../../services/symbol_service.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
@@ -73,6 +74,9 @@ class _StepDoneState extends ConsumerState<StepDone>
       gridColumns: Value(gridSize),
       gridRows: Value(gridSize),
       accessMethod: Value(accessMethodStr),
+      // The board has no free spots for them, so Edit Mode offers them in a
+      // tray to put where the caregiver chooses (#46)
+      pendingFavorites: Value(encodePendingFavorites(state.favorites)),
     ));
 
     // 2. Create home board

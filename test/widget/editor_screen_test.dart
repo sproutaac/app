@@ -129,7 +129,7 @@ void main() {
       await tester.pump(Duration.zero); // flush futures
       await tester.pump(); // rebuild with unlocked grid
 
-      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+      expect(find.text('Tap to edit · Drag to move or swap'),
           findsOneWidget);
       await _driftFlush(tester);
     });
@@ -200,7 +200,7 @@ void main() {
       await tester.pump(Duration.zero);
       await tester.pump();
 
-      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+      expect(find.text('Tap to edit · Drag to move or swap'),
           findsOneWidget);
       await _driftFlush(tester);
     });
@@ -217,7 +217,7 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
       await tester.pump();
-      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+      expect(find.text('Tap to edit · Drag to move or swap'),
           findsOneWidget);
       await _driftFlush(tester);
     });
@@ -263,7 +263,7 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
       await tester.pump();
-      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+      expect(find.text('Tap to edit · Drag to move or swap'),
           findsOneWidget);
       await _driftFlush(tester);
     });
@@ -285,7 +285,7 @@ void main() {
 
     testWidgets('shows hint banner after unlock', (tester) async {
       await unlock(tester);
-      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+      expect(find.text('Tap to edit · Drag to move or swap'),
           findsOneWidget);
       await _driftFlush(tester);
     });

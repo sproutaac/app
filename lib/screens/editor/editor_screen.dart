@@ -9,6 +9,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,12 +17,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
+import '../../models/pending_favorites.dart';
 import '../../services/pin_store.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
 import '../../widgets/grid/communication_grid.dart' show CellLabel, SymbolImage;
 import '../../widgets/grid/grid_fit.dart';
+import '../../widgets/symbol/symbol_picker.dart' show SymbolResult;
 
 class EditorScreen extends ConsumerStatefulWidget {
   final Board board;
@@ -39,6 +42,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   // This profile's prediction strip setting (#19), kept current for the menu
   late bool _showPredictions = widget.profile.showPredictions;
   late String? _avatarPath = widget.profile.avatarPath;
+  // Favorites from setup still to be put on the board (#46)
+  late List<SymbolResult> _favorites =
+      decodePendingFavorites(widget.profile.pendingFavorites);
   StreamSubscription<ChildProfile?>? _profileSub;
 
   @override
@@ -52,6 +58,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         setState(() {
           _showPredictions = p.showPredictions;
           _avatarPath = p.avatarPath;
+          _favorites = decodePendingFavorites(p.pendingFavorites);
         });
       }
     });
@@ -249,6 +256,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         cells: snapshot.data!,
                         board: widget.board,
                         db: db,
+                        profileId: widget.profile.id,
+                        favorites: _favorites,
                       );
                     },
                   ),
@@ -262,40 +271,216 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
 // ─── Editable Grid ─────────────────────────────────────────────────────────
 
-class _EditableGrid extends StatelessWidget {
+/// Something being put somewhere on the board: a button being moved (#45)
+/// or a favorite from setup (#46).
+sealed class _Placing {
+  const _Placing();
+  String get label;
+}
+
+class _MovingCell extends _Placing {
+  const _MovingCell(this.cell);
+  final BoardCell cell;
+  @override
+  String get label => cell.label;
+}
+
+class _PlacingFavorite extends _Placing {
+  const _PlacingFavorite(this.symbol);
+  final SymbolResult symbol;
+  @override
+  String get label => symbol.label;
+}
+
+/// Drag on touch screens starts with a press and hold, so a tap still opens
+/// the button; with a mouse, dragging starts as soon as it moves.
+bool get _dragWithLongPress =>
+    defaultTargetPlatform == TargetPlatform.iOS ||
+    defaultTargetPlatform == TargetPlatform.android;
+
+class _EditableGrid extends StatefulWidget {
   final List<BoardCell> cells;
   final Board board;
   final AppDatabase db;
+  final int profileId;
+  final List<SymbolResult> favorites;
 
   const _EditableGrid({
     required this.cells,
     required this.board,
     required this.db,
+    required this.profileId,
+    this.favorites = const [],
   });
 
   @override
+  State<_EditableGrid> createState() => _EditableGridState();
+}
+
+class _EditableGridState extends State<_EditableGrid> {
+  /// Set while choosing a spot by tapping (the way that needs no dragging)
+  _Placing? _placing;
+
+  BoardCell? _cellAt(int row, int col) {
+    for (final c in widget.cells) {
+      if (c.rowIndex == row && c.colIndex == col) return c;
+    }
+    return null;
+  }
+
+  void _say(String message, {Future<void> Function()? undo}) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(
+      content: Text(message),
+      action: undo == null
+          ? null
+          : SnackBarAction(label: 'Undo', onPressed: () => undo()),
+    ));
+  }
+
+  Future<void> _place(_Placing item, int row, int col) async {
+    setState(() => _placing = null);
+    final db = widget.db;
+    final there = _cellAt(row, col);
+    switch (item) {
+      case _MovingCell(:final cell):
+        if (cell.rowIndex == row && cell.colIndex == col) return;
+        final fromRow = cell.rowIndex, fromCol = cell.colIndex;
+        await db.placeCell(cell.id, row, col);
+        _say(
+          there == null
+              ? 'Moved “${cell.label}”'
+              : 'Swapped “${cell.label}” and “${there.label}”',
+          undo: () => db.placeCell(cell.id, fromRow, fromCol),
+        );
+      case _PlacingFavorite(:final symbol):
+        if (there != null && !await _confirmReplace(there, symbol)) return;
+        final before = widget.favorites;
+        final id = await db.placeSymbol(widget.board.id, row, col,
+            label: symbol.label,
+            symbolId: symbol.id,
+            symbolUrl: symbol.imageUrl);
+        await db.setPendingFavorites(
+            widget.profileId,
+            encodePendingFavorites([
+              for (final f in before)
+                if (f.id != symbol.id) f
+            ]));
+        _say(
+          there == null
+              ? 'Added “${symbol.label}” to the board'
+              : 'Replaced “${there.label}” with “${symbol.label}”',
+          undo: () async {
+            if (there == null) {
+              await db.deleteCell(id);
+            } else {
+              await db.upsertCell(there.toCompanion(true));
+            }
+            await db.setPendingFavorites(
+                widget.profileId, encodePendingFavorites(before));
+          },
+        );
+    }
+  }
+
+  Future<bool> _confirmReplace(BoardCell there, SymbolResult symbol) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Replace “${there.label}” with “${symbol.label}”?'),
+        content: Text(
+            'The button keeps its spot and color. “${there.label}” comes off '
+            'the board.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Replace'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _dismiss(SymbolResult symbol) async {
+    final before = widget.favorites;
+    await widget.db.setPendingFavorites(
+        widget.profileId,
+        encodePendingFavorites([
+          for (final f in before)
+            if (f.id != symbol.id) f
+        ]));
+    if (_placing case _PlacingFavorite(symbol: final s) when s == symbol) {
+      setState(() => _placing = null);
+    }
+    _say('Removed “${symbol.label}” from favorites to add',
+        undo: () => widget.db.setPendingFavorites(
+            widget.profileId, encodePendingFavorites(before)));
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final cellMap = {
-      for (final c in cells) '${c.rowIndex}_${c.colIndex}': c,
-    };
+    final board = widget.board;
+    final placing = _placing;
+
+    // On short screens the tray takes the hint's place, so the buttons stay
+    // big enough to hit
+    final short = MediaQuery.sizeOf(context).height < 700;
+    final showHint = placing != null || widget.favorites.isEmpty || !short;
 
     return Column(
       children: [
-        // Hint banner
-        Container(
-          width: double.infinity,
-          color: AppColors.editModeBanner,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-          child: const Text(
-            'Tap a cell to edit · Tap empty slots to add',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.editModeBannerText,
-              fontWeight: FontWeight.w500,
-            ),
+        // Hint banner, or what to do while choosing a spot
+        if (showHint)
+          Container(
+            width: double.infinity,
+            color: AppColors.editModeBanner,
+            padding: EdgeInsets.symmetric(
+                vertical: placing == null ? 8 : 2, horizontal: 16),
+            child: placing == null
+                ? const Text(
+                    'Tap to edit · Drag to move or swap',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.editModeBannerText,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          placing is _MovingCell
+                              ? 'Tap where “${placing.label}” should go'
+                              : 'Tap the spot for “${placing.label}”',
+                          key: const Key('placing-banner'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.editModeBannerText,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _placing = null),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
           ),
-        ),
+        if (widget.favorites.isNotEmpty)
+          _FavoritesTray(
+            favorites: widget.favorites,
+            selected: placing is _PlacingFavorite ? placing.symbol : null,
+            onTap: (s) => setState(() => _placing = _PlacingFavorite(s)),
+            onDismiss: _dismiss,
+          ),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(8),
@@ -315,12 +500,30 @@ class _EditableGrid extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final row = index ~/ board.gridColumns;
                   final col = index % board.gridColumns;
-                  return _EditableCell(
-                    cell: cellMap['${row}_$col'],
-                    row: row,
-                    col: col,
-                    board: board,
-                    db: db,
+                  final cell = _cellAt(row, col);
+                  return DragTarget<_Placing>(
+                    onWillAcceptWithDetails: (d) => switch (d.data) {
+                      _MovingCell(cell: final c) => c.id != cell?.id,
+                      _PlacingFavorite() => true,
+                    },
+                    onAcceptWithDetails: (d) => _place(d.data, row, col),
+                    builder: (context, candidates, _) => _EditableCell(
+                      key: ValueKey('slot-${row}_$col'),
+                      cell: cell,
+                      row: row,
+                      col: col,
+                      board: board,
+                      db: widget.db,
+                      highlighted: candidates.isNotEmpty ||
+                          (placing != null &&
+                              !(placing is _MovingCell &&
+                                  placing.cell.id == cell?.id)),
+                      onTap: placing == null
+                          ? null
+                          : () => _place(placing, row, col),
+                      onStartMove: (c) =>
+                          setState(() => _placing = _MovingCell(c)),
+                    ),
                   );
                 },
               ),
@@ -332,6 +535,131 @@ class _EditableGrid extends StatelessWidget {
   }
 }
 
+// ─── Favorites tray (#46) ───────────────────────────────────────────────────
+
+class _FavoritesTray extends StatelessWidget {
+  final List<SymbolResult> favorites;
+  final SymbolResult? selected;
+  final void Function(SymbolResult) onTap;
+  final void Function(SymbolResult) onDismiss;
+
+  const _FavoritesTray({
+    required this.favorites,
+    required this.selected,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  Widget _draggable(SymbolResult s) {
+    final data = _PlacingFavorite(s);
+    final feedback = _FavoriteFeedback(symbol: s);
+    final ghost = Opacity(opacity: 0.4, child: _chip(s));
+    return _dragWithLongPress
+        ? LongPressDraggable<_Placing>(
+            data: data,
+            feedback: feedback,
+            childWhenDragging: ghost,
+            child: _chip(s))
+        : Draggable<_Placing>(
+            data: data,
+            feedback: feedback,
+            childWhenDragging: ghost,
+            child: _chip(s));
+  }
+
+  // One row, so the board keeps its size on phones; scrolls sideways if
+  // the names don't fit
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('favorites-tray'),
+      height: 48,
+      color: AppColors.surface,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          const Center(
+            child: Tooltip(
+              message: 'Favorites picked in setup: drag one onto the board, '
+                  'or tap it and then tap a spot',
+              child: Text(
+                'Add favorites:',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          for (final s in favorites)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Center(child: _draggable(s)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(SymbolResult s) => Semantics(
+        hint: 'Put “${s.label}” on the board: drag it, or tap it and then '
+            'tap a spot',
+        child: _bareChip(s),
+      );
+
+  Widget _bareChip(SymbolResult s) => InputChip(
+        key: ValueKey('favorite-${s.id}'),
+        visualDensity: VisualDensity.compact,
+        avatar: _FavoriteImage(url: s.imageUrl, size: 24),
+        label: Text(s.label),
+        selected: identical(s, selected) || s.id == selected?.id,
+        onPressed: () => onTap(s),
+        onDeleted: () => onDismiss(s),
+        deleteButtonTooltipMessage: 'Not now',
+        // No tooltip: on touch screens it would take the press-and-hold
+        // that starts a drag
+      );
+}
+
+class _FavoriteImage extends StatelessWidget {
+  final String url;
+  final double size;
+  const _FavoriteImage({required this.url, required this.size});
+
+  // Same as the symbol search in setup, where these were picked
+  @override
+  Widget build(BuildContext context) => Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            Icon(Icons.image_outlined, size: size, color: Colors.black38),
+      );
+}
+
+class _FavoriteFeedback extends StatelessWidget {
+  final SymbolResult symbol;
+  const _FavoriteFeedback({required this.symbol});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _FavoriteImage(url: symbol.imageUrl, size: 64),
+              const SizedBox(height: 4),
+              Text(symbol.label,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      );
+}
+
 // ─── Editable Cell ──────────────────────────────────────────────────────────
 
 class _EditableCell extends StatelessWidget {
@@ -341,12 +669,25 @@ class _EditableCell extends StatelessWidget {
   final Board board;
   final AppDatabase db;
 
+  /// Outlined as a place to drop, or to tap while choosing a spot
+  final bool highlighted;
+
+  /// Replaces opening the editor while choosing a spot
+  final VoidCallback? onTap;
+
+  /// "Move or swap" in the editor: choose the new spot by tapping
+  final void Function(BoardCell cell)? onStartMove;
+
   const _EditableCell({
+    super.key,
     required this.cell,
     required this.row,
     required this.col,
     required this.board,
     required this.db,
+    this.highlighted = false,
+    this.onTap,
+    this.onStartMove,
   });
 
   Color _parseColor(String hex) {
@@ -358,26 +699,43 @@ class _EditableCell extends StatelessWidget {
   }
 
   void _openEditor(BuildContext context) {
+    final c = cell;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CellEditorSheet(
-        cell: cell,
+        cell: c,
         row: row,
         col: col,
         boardId: board.id,
         db: db,
+        onMove: c == null || onStartMove == null ? null : () => onStartMove!(c),
       ),
     );
   }
 
+  Widget _outlined(Widget child) => !highlighted
+      ? child
+      : Stack(fit: StackFit.expand, children: [
+          child,
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.primary, width: 3),
+              ),
+            ),
+          ),
+        ]);
+
   @override
   Widget build(BuildContext context) {
+    final tap = onTap ?? () => _openEditor(context);
     if (cell == null) {
       return GestureDetector(
-        onTap: () => _openEditor(context),
-        child: Container(
+        onTap: tap,
+        child: _outlined(Container(
           decoration: BoxDecoration(
             color: Colors.grey.shade100,
             borderRadius: BorderRadius.circular(8),
@@ -390,78 +748,105 @@ class _EditableCell extends StatelessWidget {
           child: const Center(
             child: Icon(Icons.add_rounded, color: Colors.black26, size: 32),
           ),
-        ),
+        )),
       );
     }
 
+    final body = GestureDetector(onTap: tap, child: _outlined(_body()));
+    return LayoutBuilder(builder: (context, box) {
+      final feedback = Material(
+        color: Colors.transparent,
+        elevation: 8,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+            width: box.maxWidth, height: box.maxHeight, child: _body()),
+      );
+      final ghost = Opacity(opacity: 0.3, child: _body());
+      final data = _MovingCell(cell!);
+      return Semantics(
+        hint: 'Drag to move or swap',
+        child: _dragWithLongPress
+            ? LongPressDraggable<_Placing>(
+                data: data,
+                feedback: feedback,
+                childWhenDragging: ghost,
+                child: body,
+              )
+            : Draggable<_Placing>(
+                data: data,
+                feedback: feedback,
+                childWhenDragging: ghost,
+                child: body,
+              ),
+      );
+    });
+  }
+
+  Widget _body() {
     final bgColor = _parseColor(cell!.backgroundColor);
     final textColor = _parseColor(cell!.textColor);
-
-    return GestureDetector(
-      onTap: () => _openEditor(context),
-      child: Stack(
-        // The cell fills its square, like on the board (it was a thin strip)
-        fit: StackFit.expand,
-        children: [
-          // Cell body
-          Container(
+    return Stack(
+      // The cell fills its square, like on the board (it was a thin strip)
+      fit: StackFit.expand,
+      children: [
+        // Cell body
+        Container(
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: Colors.white,
+              width: 2,
+              strokeAlign: BorderSide.strokeAlignInside,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  // Same picture as the board (own photo or saved symbol)
+                  child: (cell!.customImagePath != null ||
+                          (cell!.symbolUrl?.isNotEmpty ?? false))
+                      ? SymbolImage(cell: cell!)
+                      : Icon(
+                          Icons.image_outlined,
+                          color: textColor.withValues(alpha: 0.4),
+                          size: 28,
+                        ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                child: CellLabel(cell: cell!, color: textColor),
+              ),
+            ],
+          ),
+        ),
+        // Edit badge
+        Positioned(
+          top: 4,
+          right: 4,
+          child: Container(
+            width: 20,
+            height: 20,
             decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: Colors.white,
-                width: 2,
-                strokeAlign: BorderSide.strokeAlignInside,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: Colors.white.withValues(alpha: 0.85),
+              shape: BoxShape.circle,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    // Same picture as the board (own photo or saved symbol)
-                    child: (cell!.customImagePath != null ||
-                            (cell!.symbolUrl?.isNotEmpty ?? false))
-                        ? SymbolImage(cell: cell!)
-                        : Icon(
-                            Icons.image_outlined,
-                            color: textColor.withValues(alpha: 0.4),
-                            size: 28,
-                          ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                  child: CellLabel(cell: cell!, color: textColor),
-                ),
-              ],
-            ),
+            child: const Icon(Icons.edit, size: 12, color: Colors.black54),
           ),
-          // Edit badge
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.85),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.edit, size: 12, color: Colors.black54),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

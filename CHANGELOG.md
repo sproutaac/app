@@ -10,6 +10,8 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 - **Back up and restore everything** from Edit Mode's menu: profiles, boards and button positions, voice and access settings, photos and word-prediction data, in one `.sprout` file you save or share. Restore previews the file first, then replaces what's on the device or adds its profiles alongside. A new device can restore from the welcome screen ([#18](https://github.com/sproutaac/app/issues/18))
 - **Word prediction strip**: a row of large suggested next words between the sentence bar and the board, learned on the device from what the child says. Tapping one says it the way its button would. Off by default; turn it on per child in Edit Mode's menu. It always keeps its space, so buttons never move ([#19](https://github.com/sproutaac/app/issues/19))
 - **Profile photos**, so each child can find their own board on a shared device. Take or choose one when creating a profile or from Edit Mode's menu ([#43](https://github.com/sproutaac/app/issues/43))
+- **Move and swap buttons in Edit Mode.** Drag a button onto another to swap them, or onto an empty spot to move it (press and hold first on touch screens). Or tap "Move or swap" in the button's editor, then tap where it should go. Undo is one tap away. Buttons still never move unless a caregiver moves them ([#45](https://github.com/sproutaac/app/issues/45))
+- **Favorites from setup reach the board.** The up-to-3 favorites picked during setup used to be dropped; now Edit Mode shows them above the board. Drag one onto the button it should replace or an empty spot, or tap it and then a spot. Replacing a word asks first ([#46](https://github.com/sproutaac/app/issues/46))
 - **macOS builds attached to every release automatically** ([#20](https://github.com/sproutaac/app/issues/20))
 
 ### Changed
@@ -20,8 +22,9 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 - **Edit Mode's buttons fill their squares** instead of showing as thin strips ([#16](https://github.com/sproutaac/app/issues/16))
 - **Long single words fit** instead of breaking mid-word, like "bathroo / m" ([#16](https://github.com/sproutaac/app/issues/16))
 - **The Edit Mode PIN takes digits only** ([#42](https://github.com/sproutaac/app/issues/42))
+- **No Keychain password prompt on the Mac** when opening Edit Mode after an update. The PIN is now kept as a salted hash in the app's own storage on macOS, and in secure storage on iPad, iPhone and Android, instead of as plain text ([#44](https://github.com/sproutaac/app/issues/44))
 
-**Upgrading from v0.1.x** keeps everything: the app updates its database in place, and word predictions start off.
+**Upgrading from v0.1.x** keeps everything: the app updates its database in place, and word predictions start off. The Edit Mode PIN moves over too; on the Mac, macOS may ask for your login password one last time when you first open Edit Mode. A PIN with letters from v0.1.x still works.
 
 ## v0.1.1 — Fixes
 

@@ -20,6 +20,10 @@ class CellEditorSheet extends StatefulWidget {
   final int boardId;
   final AppDatabase db;
 
+  /// "Move or swap": closes the editor and lets the caregiver tap where the
+  /// button should go (#45). Only for buttons already on the board.
+  final VoidCallback? onMove;
+
   const CellEditorSheet({
     super.key,
     required this.cell,
@@ -27,6 +31,7 @@ class CellEditorSheet extends StatefulWidget {
     required this.col,
     required this.boardId,
     required this.db,
+    this.onMove,
   });
 
   @override
@@ -187,6 +192,21 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
                   ),
               ],
             ),
+            // Its own row: beside the title it didn't fit on phones
+            if (!isNew && widget.onMove != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.open_with),
+                  label: const Text('Move or swap'),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onMove!();
+                  },
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
 
             // ── Label ─────────────────────────────────────────────────────────

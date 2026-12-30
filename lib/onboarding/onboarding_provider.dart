@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/symbol/symbol_picker.dart' show SymbolResult;
 
 // ─── Onboarding State ────────────────────────────────────────────────────────
 
@@ -89,6 +90,9 @@ class OnboardingState {
   final AccessMethod? accessMethod;
   final StarterTemplate? selectedTemplate;
   final List<String> favoriteSymbols; // up to 3 symbol IDs from search
+  /// Label and picture for each favorite, so it can be put on the board
+  /// later from Edit Mode (#46)
+  final Map<String, SymbolResult> favoriteDetails;
   final bool isComplete;
 
   const OnboardingState({
@@ -97,8 +101,15 @@ class OnboardingState {
     this.accessMethod,
     this.selectedTemplate,
     this.favoriteSymbols = const [],
+    this.favoriteDetails = const {},
     this.isComplete = false,
   });
+
+  /// The favorites in the order picked, with what's needed to place them.
+  List<SymbolResult> get favorites => [
+        for (final id in favoriteSymbols)
+          if (favoriteDetails[id] != null) favoriteDetails[id]!,
+      ];
 
   OnboardingState copyWith({
     String? childName,
@@ -106,6 +117,7 @@ class OnboardingState {
     AccessMethod? accessMethod,
     StarterTemplate? selectedTemplate,
     List<String>? favoriteSymbols,
+    Map<String, SymbolResult>? favoriteDetails,
     bool? isComplete,
   }) {
     return OnboardingState(
@@ -114,6 +126,7 @@ class OnboardingState {
       accessMethod: accessMethod ?? this.accessMethod,
       selectedTemplate: selectedTemplate ?? this.selectedTemplate,
       favoriteSymbols: favoriteSymbols ?? this.favoriteSymbols,
+      favoriteDetails: favoriteDetails ?? this.favoriteDetails,
       isComplete: isComplete ?? this.isComplete,
     );
   }
@@ -138,11 +151,14 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   void setTemplate(StarterTemplate template) =>
       state = state.copyWith(selectedTemplate: template);
 
-  void addFavoriteSymbol(String symbolId) {
+  void addFavoriteSymbol(String symbolId, {SymbolResult? symbol}) {
     if (state.favoriteSymbols.length < 3 &&
         !state.favoriteSymbols.contains(symbolId)) {
       state = state.copyWith(
         favoriteSymbols: [...state.favoriteSymbols, symbolId],
+        favoriteDetails: symbol == null
+            ? null
+            : {...state.favoriteDetails, symbolId: symbol},
       );
     }
   }
@@ -150,6 +166,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   void removeFavoriteSymbol(String symbolId) {
     state = state.copyWith(
       favoriteSymbols: state.favoriteSymbols.where((s) => s != symbolId).toList(),
+      favoriteDetails: {...state.favoriteDetails}..remove(symbolId),
     );
   }
 

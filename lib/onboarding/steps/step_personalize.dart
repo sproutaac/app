@@ -69,7 +69,7 @@ class _StepPersonalizeState extends ConsumerState<StepPersonalize> {
               selectedIds: state.favoriteSymbols.toSet(),
               onSelected: (symbol) {
                 _symbolLabels[symbol.id] = symbol.label;
-                notifier.addFavoriteSymbol(symbol.id);
+                notifier.addFavoriteSymbol(symbol.id, symbol: symbol);
               },
             )
           else

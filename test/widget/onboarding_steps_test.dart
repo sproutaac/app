@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sprout_aac/models/pending_favorites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sprout_aac/onboarding/onboarding.dart';
@@ -579,6 +580,51 @@ void main() {
 
       // Completion screen visible
       expect(find.text('Open the board'), findsOneWidget);
+    });
+
+    testWidgets('keeps the favorites picked in setup for Edit Mode (#46)',
+        (tester) async {
+      final db = makeTestDb();
+      final symbols = MockSymbolService();
+      stubSymbolService(symbols);
+      final tts = MockTtsService();
+      stubTtsService(tts);
+      addTearDown(db.close);
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ...allOverrides(db: db, symbols: symbols, tts: tts),
+          onboardingProvider.overrideWith((ref) {
+            final n = OnboardingNotifier();
+            n.setChildName('Taylor');
+            n.setTemplate(StarterTemplate.littleCommunicator);
+            n.addFavoriteSymbol('7',
+                symbol: const SymbolResult(
+                    id: '7', label: 'grandma', imageUrl: 'https://x/7.png'));
+            n.addFavoriteSymbol('8',
+                symbol: const SymbolResult(
+                    id: '8', label: 'swing', imageUrl: 'https://x/8.png'));
+            return n;
+          }),
+        ],
+        child: const MaterialApp(home: Scaffold(body: StepDone())),
+      ));
+      for (var i = 0; i < 6; i++) {
+        await tester
+            .runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+
+      final profile = (await tester.runAsync(db.getAllProfiles))!.single;
+      expect(
+          decodePendingFavorites(profile.pendingFavorites)
+              .map((s) => (s.id, s.label, s.imageUrl)),
+          [
+            ('7', 'grandma', 'https://x/7.png'),
+            ('8', 'swing', 'https://x/8.png')
+          ]);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
 
     testWidgets('tapping Open the board button does not throw', (tester) async {

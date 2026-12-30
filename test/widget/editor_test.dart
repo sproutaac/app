@@ -494,7 +494,7 @@ void main() {
       await tester.pump(Duration.zero); // Drift stream emits initial data
 
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsOneWidget,
       );
       await driftFlush(tester);
@@ -510,7 +510,7 @@ void main() {
 
       // Grid hint banner should NOT be visible
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsNothing,
       );
       await driftFlush(tester);
@@ -534,7 +534,7 @@ void main() {
       await tester.pump(Duration.zero);
 
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsOneWidget,
       );
       await driftFlush(tester);
@@ -609,7 +609,7 @@ void main() {
       await tester.pump(Duration.zero); // Drift stream emits initial data
 
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsOneWidget,
       );
       await driftFlush(tester);
@@ -626,7 +626,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsNothing,
       );
       await driftFlush(tester);
@@ -648,7 +648,7 @@ void main() {
       await tester.pump(Duration.zero);
 
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsOneWidget,
       );
       await driftFlush(tester);
@@ -692,7 +692,7 @@ void main() {
     testWidgets('hint banner is visible once grid is unlocked', (tester) async {
       await unlockViaSetPin(tester);
       expect(
-        find.text('Tap a cell to edit · Tap empty slots to add'),
+        find.text('Tap to edit · Drag to move or swap'),
         findsOneWidget,
       );
       await driftFlush(tester);
