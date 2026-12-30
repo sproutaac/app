@@ -11,6 +11,7 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../constants/app_theme.dart';
 import '../../widgets/profile/profile_photo.dart';
+import '../backup/backup_flow.dart';
 import '../communication/communication_screen.dart';
 
 class ProfileSelectionScreen extends ConsumerWidget {
@@ -74,7 +75,9 @@ class ProfileSelectionScreen extends ConsumerWidget {
                   final profiles = snapshot.data ?? [];
 
                   if (profiles.isEmpty) {
-                    return _EmptyState(onAdd: () => _addProfile(context, db));
+                    return _EmptyState(
+                        onAdd: () =>
+                            _addProfile(context, ref, db, emptyDevice: true));
                   }
 
                   // Centered, as wide as the cards need, on wide screens
@@ -97,7 +100,7 @@ class ProfileSelectionScreen extends ConsumerWidget {
                         itemBuilder: (context, index) {
                           if (index == profiles.length) {
                             return _AddProfileCard(
-                              onTap: () => _addProfile(context, db),
+                              onTap: () => _addProfile(context, ref, db),
                             );
                           }
                           return _ProfileCard(
@@ -128,12 +131,17 @@ class ProfileSelectionScreen extends ConsumerWidget {
     );
   }
 
-  void _addProfile(BuildContext context, AppDatabase db) {
-    // TODO: Navigate to AddProfileScreen
-    showDialog(
+  Future<void> _addProfile(BuildContext context, WidgetRef ref, AppDatabase db,
+      {bool emptyDevice = false}) async {
+    final choice = await showDialog<String>(
       context: context,
       builder: (_) => _QuickAddProfileDialog(db: db),
     );
+    // Bring profiles in from a backup instead (#50): preview, then add them
+    // alongside or replace what's here
+    if (choice == _restoreChoice && context.mounted) {
+      await runRestore(context, ref, emptyDevice: emptyDevice);
+    }
   }
 }
 
@@ -312,6 +320,9 @@ class _EmptyState extends StatelessWidget {
 }
 
 // Quick-add dialog for initial profile creation
+/// What the add dialog returns when Restore from a backup is chosen
+const _restoreChoice = 'restore';
+
 class _QuickAddProfileDialog extends ConsumerStatefulWidget {
   final AppDatabase db;
   const _QuickAddProfileDialog({required this.db});
@@ -392,6 +403,12 @@ class _QuickAddProfileDialogState
         ],
       ),
       actions: [
+        TextButton.icon(
+          icon: const Icon(Icons.restore_outlined),
+          label: const Text('Restore from a backup'),
+          onPressed:
+              _saving ? null : () => Navigator.pop(context, _restoreChoice),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),

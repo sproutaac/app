@@ -29,7 +29,13 @@ void main() {
     final bid = await db.insertBoard(BoardsCompanion.insert(
         childId: pid, name: 'Home', isHomeBoard: const Value(true)));
     await db.upsertCell(BoardCellsCompanion.insert(
-        boardId: bid, rowIndex: 2, colIndex: 1, label: 'more'));
+        boardId: bid,
+        rowIndex: 2,
+        colIndex: 1,
+        label: 'more',
+        // As v0.1.x setup stored it: white text on the light green
+        backgroundColor: const Value('#7CB342'),
+        textColor: const Value('#FFFFFF')));
     await db.updatePredictionWeight(pid, 'more', 'go');
     await db.customStatement(
         'ALTER TABLE child_profiles DROP COLUMN show_predictions');
@@ -46,6 +52,8 @@ void main() {
     expect(profile.pendingFavorites, isNull);
     final cell = (await db.getCellsForBoard(bid)).single;
     expect((cell.rowIndex, cell.colIndex, cell.label), (2, 1, 'more'));
+    expect(cell.backgroundColor, '#7CB342');
+    expect(cell.textColor, '#1C1C1A', reason: 'readable text stored (#51)');
     expect(await db.getPredictions(pid, 'more'), ['go']);
 
     // And the new setting works on the upgraded file

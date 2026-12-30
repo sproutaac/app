@@ -19,6 +19,7 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
 import '../../services/card_style.dart';
+import '../../services/contrast.dart';
 import '../../services/pin_store.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
@@ -929,7 +930,8 @@ class _EditableCell extends StatelessWidget {
 
   Widget _body() {
     final bgColor = _parseColor(cell!.backgroundColor);
-    final textColor = _parseColor(cell!.textColor);
+    // Readable on its color, whatever was stored (#51)
+    final textColor = readableTextColorOn(cell!.backgroundColor);
     return Stack(
       // The cell fills its square, like on the board (it was a thin strip)
       fit: StackFit.expand,

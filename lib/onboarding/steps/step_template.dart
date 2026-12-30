@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../constants/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../services/contrast.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
 
@@ -241,6 +242,12 @@ class _MiniGridPreviewState extends State<_MiniGridPreview> {
     }
   }
 
+  static String _hex(Color c) {
+    String two(double v) =>
+        (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
+    return '#${two(c.r)}${two(c.g)}${two(c.b)}';
+  }
+
   static Future<Map<String, Color>> _loadColors(String assetPath) async {
     final json = jsonDecode(await rootBundle.loadString(assetPath))
         as Map<String, dynamic>;
@@ -251,8 +258,8 @@ class _MiniGridPreviewState extends State<_MiniGridPreview> {
       if (match == null) continue;
       final color = Color.fromARGB(255, int.parse(match.group(1)!),
           int.parse(match.group(2)!), int.parse(match.group(3)!));
-      // Lightened so the small dark labels stay readable
-      colors[btn['label'] as String] = Color.lerp(color, Colors.white, 0.6)!;
+      // The board's real colors; labels get readable text (#51)
+      colors[btn['label'] as String] = color;
     }
     return colors;
   }
@@ -288,9 +295,12 @@ class _MiniGridPreviewState extends State<_MiniGridPreview> {
                     widget.words[index],
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
+                      color: colors[widget.words[index]] == null
+                          ? null
+                          : readableTextColorOn(_hex(colors[widget.words[index]]!)),
                     ),
                   ),
                 ),

@@ -6,6 +6,8 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+
+import '../services/contrast.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -166,6 +168,22 @@ class AppDatabase extends _$AppDatabase {
           // v3 (#46): favorites from setup waiting to be placed
           if (from < 3) {
             await m.addColumn(childProfiles, childProfiles.pendingFavorites);
+            // Setup stored white text on every button, unreadable on the
+            // light colors; store the readable one (#51)
+            final rows = await customSelect(
+                    'SELECT id, background_color FROM board_cells')
+                .get();
+            for (final r in rows) {
+              await customUpdate(
+                'UPDATE board_cells SET text_color = ? WHERE id = ?',
+                variables: [
+                  Variable.withString(
+                      readableTextOn(r.read<String>('background_color'))),
+                  Variable.withInt(r.read<int>('id')),
+                ],
+                updates: {boardCells},
+              );
+            }
           }
         },
       );

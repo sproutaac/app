@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main.dart';
 import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
+import '../../services/contrast.dart';
 import '../../services/symbol_service.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
@@ -137,7 +138,7 @@ class _StepDoneState extends ConsumerState<StepDone>
         label: label,
         speakText: Value(speakText),
         backgroundColor: Value(bgHex),
-        textColor: const Value('#FFFFFF'),
+        textColor: Value(readableTextOn(bgHex)), // #51
         symbolUrl: Value(symbolUrls[label]),
       ));
     }

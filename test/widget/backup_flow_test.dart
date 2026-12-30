@@ -17,6 +17,7 @@ import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/onboarding/steps/step_welcome.dart';
 import 'package:sprout_aac/screens/backup/backup_flow.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
+import 'package:sprout_aac/screens/home/profile_selection_screen.dart';
 import 'package:sprout_aac/services/backup_service.dart';
 import 'package:sprout_aac/services/symbol_service.dart';
 
@@ -284,5 +285,36 @@ void main() {
         (await fresh.getAllProfiles()).map((p) => p.name).toList());
     expect(names, ['Alex']);
     await tester.runAsync(fresh.close);
+  });
+
+  testWidgets('the home screen add dialog restores a backup alongside (#50)',
+      (tester) async {
+    files.toPick = await tester.runAsync(
+        () => BackupService(db, imagesDir: () async => tmp).createBackup());
+    final other = makeTestDb();
+    await tester.runAsync(() =>
+        other.insertProfile(ChildProfilesCompanion.insert(name: 'Sam')));
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: overrides(other),
+      child: const MaterialApp(home: ProfileSelectionScreen()),
+    ));
+    await settle(tester);
+    await tester.tap(find.text('Add Child'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Restore from a backup'));
+    await settle(tester);
+
+    // Profiles are already here, so it offers Add alongside or Replace
+    expect(find.text('Restore this backup?'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await settle(tester);
+
+    final names = await tester.runAsync(() async =>
+        (await other.getAllProfiles()).map((p) => p.name).toList()..sort());
+    expect(names, ['Alex', 'Sam']);
+    expect(find.text('Backup restored.'), findsOneWidget);
+    await finish(tester);
+    await tester.runAsync(other.close);
   });
 }

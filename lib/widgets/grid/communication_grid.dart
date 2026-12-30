@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/database.dart';
+import '../../services/contrast.dart';
 import '../../services/tts_service.dart';
 import 'grid_fit.dart';
 
@@ -208,7 +209,8 @@ class _CommunicationCellState extends State<_CommunicationCell>
   @override
   Widget build(BuildContext context) {
     final bgColor = _parseColor(widget.cell.backgroundColor);
-    final textColor = _parseColor(widget.cell.textColor);
+    // Readable on its color, whatever was stored (#51)
+    final textColor = readableTextColorOn(widget.cell.backgroundColor);
 
     return ScaleTransition(
       scale: _scaleAnimation,

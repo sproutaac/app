@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../widgets/symbol/symbol_picker.dart';
+import 'contrast.dart' as contrast;
 
 class CardStyle {
   const CardStyle({
@@ -106,14 +107,8 @@ class CardStyler {
     };
   }
 
-  /// White or near-black, whichever reads better on [hex]
-  static String readableTextOn(String hex) {
-    final c = Color(int.parse(hex.substring(1), radix: 16) | 0xFF000000);
-    final l = c.computeLuminance();
-    final onWhite = 1.05 / (l + 0.05);
-    final onDark = (l + 0.05) / (0.0 + 0.05 + 0.012); // #1C1C1A ≈ 0.012
-    return onWhite >= onDark ? '#FFFFFF' : '#1C1C1A';
-  }
+  /// White or near-black, whichever reads better on [hex] (#51)
+  static String readableTextOn(String hex) => contrast.readableTextOn(hex);
 
   static String? rgbToHex(String rgb) {
     final m = RegExp(r'rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)').firstMatch(rgb);
