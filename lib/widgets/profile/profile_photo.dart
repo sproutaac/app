@@ -268,6 +268,7 @@ class ProfilePhoto extends StatelessWidget {
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
         style: TextStyle(
+          fontFamily: AppFonts.body,
           fontSize: radius * 0.8,
           fontWeight: FontWeight.w700,
           color: readableOn(color),

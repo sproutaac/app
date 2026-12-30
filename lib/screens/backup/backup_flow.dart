@@ -142,7 +142,8 @@ Future<bool> runRestore(BuildContext context, WidgetRef ref,
 
   final mode = await showDialog<RestoreMode>(
     context: context,
-    builder: (_) => RestorePreviewDialog(backup: backup, emptyDevice: emptyDevice),
+    builder: (_) =>
+        RestorePreviewDialog(backup: backup, emptyDevice: emptyDevice),
   );
   if (mode == null || !context.mounted) return false;
 
@@ -269,7 +270,8 @@ class _ConfirmReplaceDialog extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB91C1C)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Replace'),
           ),
@@ -287,31 +289,38 @@ class BackupReminder extends ConsumerWidget {
     if (last.valueOrNull != null || last.isLoading) {
       return const SizedBox.shrink();
     }
-    return Material(
-      color: AppColors.selectedTint,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_off_outlined, color: AppColors.primary),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Nothing is backed up yet. If this device is lost or '
-                'replaced, the boards go with it.',
-              ),
+    // A soft card rather than a full-width band (#54), except on short
+    // screens, where the buttons need every point
+    final card = MediaQuery.sizeOf(context).height >= 700;
+    return Padding(
+        padding:
+            card ? const EdgeInsets.fromLTRB(12, 10, 12, 2) : EdgeInsets.zero,
+        child: Material(
+          color: AppColors.selectedTint,
+          borderRadius: BorderRadius.circular(card ? 12 : 0),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_outlined, color: AppColors.primary),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Nothing is backed up yet. If this device is lost or '
+                    'replaced, the boards go with it.',
+                  ),
+                ),
+                Builder(
+                  builder: (btnContext) => TextButton(
+                    onPressed: () => runBackup(btnContext, ref,
+                        origin: _originOf(btnContext)),
+                    child: const Text('Back up'),
+                  ),
+                ),
+              ],
             ),
-            Builder(
-              builder: (btnContext) => TextButton(
-                onPressed: () => runBackup(btnContext, ref,
-                    origin: _originOf(btnContext)),
-                child: const Text('Back up'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+          ),
+        ));
   }
 }
 

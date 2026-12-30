@@ -82,7 +82,7 @@ void main() {
       await tester.pumpWidget(wrap());
       await tester.pump(); // first frame
 
-      expect(find.text('Edit Mode'), findsOneWidget);
+      expect(find.text('EDIT MODE'), findsOneWidget);
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
 

@@ -126,26 +126,61 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final db = ref.watch(dbProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.editModeBanner,
         foregroundColor: AppColors.editModeBannerText,
         iconTheme: const IconThemeData(color: AppColors.editModeBannerText),
-        title: const Row(
+        // Whose board is being edited: their photo and name (#54)
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.edit_outlined,
-                size: 20, color: AppColors.editModeBannerText),
-            SizedBox(width: 8),
+            // The photo where there's room; phones keep the name
+            if (MediaQuery.sizeOf(context).width >= 420) ...[
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: const BoxDecoration(
+                    color: Colors.white, shape: BoxShape.circle),
+                child: ProfilePhoto(
+                    name: widget.profile.name,
+                    path: _avatarPath,
+                    radius: 16,
+                    color: profileColorFor(widget.profile.id)),
+              ),
+              const SizedBox(width: 10),
+            ],
             Flexible(
-              child: Text(
-                'Edit Mode',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                  color: AppColors.editModeBannerText,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.edit_outlined,
+                        size: 13, color: AppColors.editModeBannerText),
+                    SizedBox(width: 4),
+                    Flexible(
+                        child: Text(
+                      'EDIT MODE',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.editModeBannerText,
+                      ),
+                    )),
+                  ]),
+                  Text(
+                    "${widget.profile.name}'s board",
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      color: AppColors.editModeBannerText,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -279,7 +314,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                const BackupReminder(),
                 Expanded(
                   child: StreamBuilder<List<BoardCell>>(
                     stream: db.watchCellsForBoard(widget.board.id),
@@ -405,7 +439,6 @@ Future<_AddChoice?> _askForWord(BuildContext context, {bool spot = false}) =>
       ),
     );
 
-
 /// Drag on touch screens starts with a press and hold, so a tap still opens
 /// the button; with a mouse, dragging starts as soon as it moves.
 bool get _dragWithLongPress =>
@@ -487,8 +520,10 @@ class _EditableGridState extends State<_EditableGrid> {
         if (fromTray) {
           await db.setPendingFavorites(
               widget.profileId,
-              encodePendingFavorites(
-                  [for (final f in before) if (f.id != symbol.id) f]));
+              encodePendingFavorites([
+                for (final f in before)
+                  if (f.id != symbol.id) f
+              ]));
         }
         _say(
           there == null
@@ -537,9 +572,9 @@ class _EditableGridState extends State<_EditableGrid> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Replace “${there.label}” with “${symbol.label}”?'),
-        content: Text(
-            'The new button takes this spot. “${there.label}” comes off '
-            'the board.'),
+        content:
+            Text('The new button takes this spot. “${there.label}” comes off '
+                'the board.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -622,6 +657,8 @@ class _EditableGridState extends State<_EditableGrid> {
                     ],
                   ),
           ),
+        // Under the hint, so the amber stays one block with the bar (#54)
+        const BackupReminder(),
         if (widget.favorites.isNotEmpty)
           _FavoritesTray(
             favorites: widget.favorites,

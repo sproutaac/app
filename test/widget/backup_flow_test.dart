@@ -234,7 +234,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
     await settle(tester);
-    expect(find.text('Edit Mode'), findsOneWidget);
+    expect(find.text('EDIT MODE'), findsOneWidget);
     await finish(tester);
   });
 

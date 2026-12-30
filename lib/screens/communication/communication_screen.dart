@@ -18,6 +18,7 @@ import '../../models/database.dart';
 import '../../services/tts_service.dart';
 import '../../widgets/grid/communication_grid.dart';
 import '../editor/editor_screen.dart';
+import '../../widgets/profile/profile_photo.dart';
 
 class CommunicationScreen extends ConsumerStatefulWidget {
   final ChildProfile profile;
@@ -68,7 +69,9 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
   void _learn(String word) {
     final prev = _lastLabel;
     if (prev != null) {
-      ref.read(dbProvider).updatePredictionWeight(widget.profile.id, prev, word);
+      ref
+          .read(dbProvider)
+          .updatePredictionWeight(widget.profile.id, prev, word);
     }
   }
 
@@ -85,11 +88,11 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
 
   Future<void> _initTts() async {
     await ref.read(ttsServiceProvider).initialize(
-      rate: widget.profile.voiceRate,
-      pitch: widget.profile.voicePitch,
-      volume: widget.profile.voiceVolume,
-      voiceIdentifier: widget.profile.voiceIdentifier,
-    );
+          rate: widget.profile.voiceRate,
+          pitch: widget.profile.voicePitch,
+          volume: widget.profile.voiceVolume,
+          voiceIdentifier: widget.profile.voiceIdentifier,
+        );
   }
 
   void _onCellTapped(BoardCell cell) {
@@ -101,7 +104,7 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
           _lastLabel = cell.label;
         case 'backspace':
           if (_words.isNotEmpty) _words.removeLast();
-          // Keep _lastLabel so predictions stay relevant.
+        // Keep _lastLabel so predictions stay relevant.
         case 'clear':
           _words.clear();
           _lastLabel = null;
@@ -137,53 +140,75 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
     final db = ref.watch(dbProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      // Cream, like the home screen; the buttons stay the brightest thing
+      backgroundColor: AppColors.surface,
+      // The white bar runs up under the status bar
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            _SentenceBar(
-              words: _words,
-              onBack: () => Navigator.pop(context),
-              onSpeakAll: _speakAll,
-              onBackspace: () {
-                if (_words.isNotEmpty) {
-                  setState(() => _words.removeLast());
-                }
-              },
-              onClear: () => setState(() => _words.clear()),
-              onEditMode: () {
-                if (_homeBoard != null) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => EditorScreen(
-                        board: _homeBoard!,
-                        profile: widget.profile,
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-            // Always the same height while on, with or without words, so
-            // the grid never moves (motor planning)
-            if (_showPredictions)
-              Container(
-                key: const Key('prediction-strip'),
-                height: _PredictionStrip.height,
-                color: AppColors.surface,
-                child: _lastLabel == null
-                    ? null
-                    : _PredictionStrip(
-                        key: ValueKey('${_lastLabel}_${_words.length}'),
-                        lastLabel: _lastLabel!,
-                        childId: widget.profile.id,
-                        db: db,
-                        onTap: _onPredictionTapped,
-                      ),
+            // The bar (and predictions) on white, edged in this child's
+            // color from the home screen, so it's clear whose board it is
+            Container(
+              padding:
+                  EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(
+                      color: profileColorFor(widget.profile.id), width: 3),
+                ),
               ),
-            Expanded(child: _buildGrid(db)),
+              child: Column(children: [
+                _SentenceBar(
+                  words: _words,
+                  onBack: () => Navigator.pop(context),
+                  onSpeakAll: _speakAll,
+                  onBackspace: () {
+                    if (_words.isNotEmpty) {
+                      setState(() => _words.removeLast());
+                    }
+                  },
+                  onClear: () => setState(() => _words.clear()),
+                  onEditMode: () {
+                    if (_homeBoard != null) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EditorScreen(
+                            board: _homeBoard!,
+                            profile: widget.profile,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                // Always the same height while on, with or without words, so
+                // the grid never moves (motor planning)
+                if (_showPredictions)
+                  Container(
+                    key: const Key('prediction-strip'),
+                    height: _PredictionStrip.height,
+                    color: Colors.white,
+                    child: _lastLabel == null
+                        ? null
+                        : _PredictionStrip(
+                            key: ValueKey('${_lastLabel}_${_words.length}'),
+                            lastLabel: _lastLabel!,
+                            childId: widget.profile.id,
+                            db: db,
+                            onTap: _onPredictionTapped,
+                          ),
+                  ),
+              ]),
+            ),
+            // The bar took the status bar's space; the grid mustn't add it
+            // again as padding
+            Expanded(
+              child: MediaQuery.removePadding(
+                  context: context, removeTop: true, child: _buildGrid(db)),
+            ),
           ],
         ),
       ),
@@ -362,22 +387,21 @@ class _SentenceBar extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.surfaceVariant),
                 ),
                 child: hasWords
                     ? ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         itemCount: words.length,
-                        separatorBuilder: (_, __) =>
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: VerticalDivider(
-                                width: 12,
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
+                        separatorBuilder: (_, __) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: VerticalDivider(
+                            width: 12,
+                            color: Colors.grey.shade300,
+                          ),
+                        ),
                         itemBuilder: (_, i) => Center(
                           child: Text(
                             words[i],
@@ -404,11 +428,17 @@ class _SentenceBar extends StatelessWidget {
 
           // Speak all — only visible when words present
           if (hasWords)
-            IconButton(
-              icon: const Icon(Icons.volume_up_rounded),
-              color: AppColors.primary,
-              tooltip: 'Speak sentence',
-              onPressed: onSpeakAll,
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: IconButton.filled(
+                icon: const Icon(Icons.volume_up_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
+                tooltip: 'Speak sentence',
+                onPressed: onSpeakAll,
+              ),
             ),
 
           // Backspace — only visible when words present
