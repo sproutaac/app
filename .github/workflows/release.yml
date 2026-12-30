@@ -39,21 +39,11 @@ jobs:
           [ "$TAG" = "v$v" ] || { echo "Tag $TAG != pubspec v$v"; exit 1; }
 
       # Release notes are this version's CHANGELOG.md section, from its
-      # "## vX.Y.Z — Title" heading to the next version's heading
+      # "## vX.Y.Z — Title" heading to the next version's heading (shared
+      # with tool/release_macos_local.sh, the fallback for a stuck runner)
       - name: Extract release notes
         run: |
-          awk -v tag="## $TAG " '
-            index($0, tag) == 1 { on = 1; sub(/^## /, ""); print > "release-title.txt"; next }
-            on && /^## v/ { exit }
-            on { print }
-          ' CHANGELOG.md > release-notes.md
-          [ -s release-notes.md ] || { echo "No CHANGELOG.md section for $TAG"; exit 1; }
-          cat >> release-notes.md <<EOF
-
-          ### Download
-          - **macOS:** \`SproutAAC-$TAG-macos.zip\` below. Unzip it and move **Sprout AAC** to Applications. It isn't notarized yet, so the first time, right-click it and choose **Open**.
-          - **iPad, iPhone and Android:** test builds come with v1.0.
-          EOF
+          tool/release_notes.sh "$TAG"
           echo "Title: $(cat release-title.txt)"; cat release-notes.md
 
       - uses: subosito/flutter-action@v2

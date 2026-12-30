@@ -17,7 +17,7 @@
 
 Sprout exists because no child should be without a voice due to cost. Every feature is free. Always.
 
-> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.1.1 macOS build](https://github.com/sproutaac/app/releases/tag/v0.1.1) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. iPad, iPhone and Android test builds and the App Store and Google Play launch come in v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
+> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.2.0 macOS build](https://github.com/sproutaac/app/releases/tag/v0.2.0) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. iPad, iPhone and Android test builds and the App Store and Google Play launch come in v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
 
 ---
 
@@ -51,7 +51,7 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 - [x] Multi-child profiles
 - [x] Caregiver edit mode — PIN-gated board editor (add, edit, delete cells)
 
-### v0.2 — in progress
+### v0.2 — released Dec 29, 2026
 - [x] Local backup and restore ([#18](https://github.com/sproutaac/app/issues/18)): Edit Mode's menu saves everything (profiles, boards and cell positions, voice and access settings, photos, word-prediction data) to one `.sprout` file through the share sheet (a save dialog on the Mac). Restore previews the file, then replaces what's on the device or adds its profiles alongside; a new device can restore from the welcome screen. The file is versioned and also holds each board in Open Board Format. It never includes the caregiver PIN, and it only goes where the family sends it.
 - [x] Tablet and phone layout ([#16](https://github.com/sproutaac/app/issues/16)): checked on 9 device sizes from a small Android phone to a 13-inch iPad. Phones stay upright so board buttons stay at least 60 pt (turned sideways, a 5×5 board shrank to 33 pt); tablets and the Mac turn freely. Onboarding scrolls on short screens and keeps a readable width on tablets, single-word labels shrink to fit instead of breaking mid-word, Edit Mode's cells fill their squares, and profile cards center on wide screens.
 - [x] Profile photos ([#43](https://github.com/sproutaac/app/issues/43)): when children share a device, each can find their own board by their face. Take or choose a photo in setup or from Edit Mode's menu; it's copied into the app at a small size, stays on the device (and in backups), and falls back to the first letter if it's ever missing.
@@ -76,7 +76,7 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 | Version | Focus | What's in it |
 |---|---|---|
 | [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
-| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and easier editing | **Local backup and restore**, the word prediction strip, profile photos, a PIN for each profile, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, readable text on every button, a warmer look, a phone and tablet layout pass, macOS builds attached to each release automatically |
+| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and easier editing (released Dec 29, 2026) | **Local backup and restore**, the word prediction strip, profile photos, a PIN for each profile, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, readable text on every button, a warmer look, a phone and tablet layout pass, macOS builds attached to each release automatically |
 | [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
 | [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | iPad and iPhone (TestFlight) and Android (Play testing) test builds, a beta with families and SLPs, accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
@@ -245,6 +245,7 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 1. Add the version's section to [`CHANGELOG.md`](CHANGELOG.md) (`## vX.Y.Z — Title`) and set `version:` in `pubspec.yaml` and `appVersion` in `lib/constants/app_info.dart`.
 2. Tag it: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. The [release workflow](.github/workflows/release.yml) tests and builds the macOS app, publishes the GitHub release with that changelog section as its notes and `SproutAAC-vX.Y.Z-macos.zip` attached, makes the `release/vX.Y.Z` branch and closes the milestone. To check a build and the notes without releasing, run it by hand from the Actions tab.
+   - **If the macOS job sits queued for more than about 10 minutes** (GitHub's Mac runners sometimes never pick a job up), cancel and re-run it from the Actions tab. If it's still stuck, cancel it and build the release on a Mac instead: `FLUTTER=~/development/bin/flutter tool/release_macos_local.sh vX.Y.Z`. The script builds from a clean checkout of the pushed tag with the pinned Flutter version, runs the tests, and publishes the release with the same notes and zips. Add `--dry-run` to build without publishing.
 4. Update everything that describes the app, checking each claim against the code: [sproutaac.org](https://github.com/sproutaac/website) (roadmap cards, FAQ, accessibility cards, JSON-LD version, `llms.txt`), the [org profile](https://github.com/sproutaac/.github/blob/main/profile/README.md), this README's features and roadmap, and the milestone descriptions. Then request re-indexing in Google Search Console so search results and AI overviews catch up.
 
 iPad, iPhone and Android builds come with v1.0, when TestFlight and Play testing are set up ([#14](https://github.com/sproutaac/app/issues/14), [#15](https://github.com/sproutaac/app/issues/15)). The macOS app isn't notarized until then either.
