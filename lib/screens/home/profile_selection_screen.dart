@@ -26,102 +26,70 @@ class ProfileSelectionScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // App header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 8),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset('assets/images/sprout-mark.png',
-                          height: 36, semanticLabel: 'Sprout AAC logo'),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'Sprout',
-                        style: TextStyle(
-                          fontFamily: AppFonts.heading,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
+      body: Column(
+        children: [
+          const _Header(),
+          // Profile grid
+          Expanded(
+            child: StreamBuilder<List<ChildProfile>>(
+              stream: db.watchAllProfiles(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final profiles = snapshot.data ?? [];
+
+                if (profiles.isEmpty) {
+                  return _EmptyState(
+                      onAdd: () =>
+                          _addProfile(context, ref, emptyDevice: true));
+                }
+
+                // Centered, as wide as the cards need, on wide screens
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: (profiles.length + 1) * 256.0 + 48),
+                    child: GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                      // Two across on phones, more on tablets (#16)
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 240,
+                        childAspectRatio: 0.85,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Who is communicating today?',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: Colors.black54,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 32),
-
-            // Profile grid
-            Expanded(
-              child: StreamBuilder<List<ChildProfile>>(
-                stream: db.watchAllProfiles(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final profiles = snapshot.data ?? [];
-
-                  if (profiles.isEmpty) {
-                    return _EmptyState(
-                        onAdd: () =>
-                            _addProfile(context, ref, emptyDevice: true));
-                  }
-
-                  // Centered, as wide as the cards need, on wide screens
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: (profiles.length + 1) * 256.0 + 48),
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(24),
-                        // Two across on phones, more on tablets (#16)
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 240,
-                          childAspectRatio: 0.85,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                        itemCount: profiles.length + 1, // +1 for add button
-                        itemBuilder: (context, index) {
-                          if (index == profiles.length) {
-                            return _AddProfileCard(
+                      itemCount: profiles.length + 1, // +1 for add button
+                      itemBuilder: (context, index) {
+                        if (index == profiles.length) {
+                          return _FadeIn(
+                            index: index,
+                            child: _AddProfileCard(
                               onTap: () => _addProfile(context, ref),
-                            );
-                          }
-                          return _ProfileCard(
+                            ),
+                          );
+                        }
+                        return _FadeIn(
+                          index: index,
+                          child: _ProfileCard(
                             profile: profiles[index],
                             onTap: () =>
                                 _selectProfile(context, ref, profiles[index]),
                             onDelete: () =>
                                 _deleteProfile(context, ref, profiles[index]),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -251,57 +219,86 @@ class _ProfileCard extends StatelessWidget {
   }
 
   Widget _card(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: LayoutBuilder(builder: (context, box) {
-          // Photo up to 44 pt, smaller on short cards (narrow phones) so a
-          // two-line name still fits
-          final radius = (box.maxHeight * 0.24).clamp(28.0, 44.0);
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Their photo (#43) or first letter: how a child who can't read
-              // yet finds their own board. A little smaller on narrow phones.
-              ProfilePhoto(
-                  name: profile.name, path: profile.avatarPath, radius: radius),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  profile.name,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+    final color = profileColorFor(profile.id);
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.surfaceVariant),
+          ),
+          child: LayoutBuilder(builder: (context, box) {
+            // Photo up to 44 pt, smaller on short cards (narrow phones) so a
+            // two-line name still fits
+            final radius = (box.maxHeight * 0.21).clamp(26.0, 44.0);
+            const ring = 3.0;
+            final content = 2 * (radius + ring) + 10 + 36 + 4 + 18;
+            final top = ((box.maxHeight - content) / 2).clamp(8.0, 400.0);
+            return Stack(
+              children: [
+                // The child's color across the top, to the photo's middle
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: top + ring + radius,
+                  child: ColoredBox(color: color.withValues(alpha: 0.28)),
+                ),
+                Positioned.fill(
+                  top: top,
+                  child: Column(
+                    children: [
+                      // Their photo (#43) or first letter: how a child who
+                      // can't read yet finds their own board
+                      Container(
+                        padding: const EdgeInsets.all(ring),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: ProfilePhoto(
+                            name: profile.name,
+                            path: profile.avatarPath,
+                            radius: radius,
+                            color: color),
+                      ),
+                      const SizedBox(height: 10),
+                      Flexible(
+                          child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          profile.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${profile.gridColumns}×${profile.gridRows} grid',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${profile.gridColumns}×${profile.gridRows} grid',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Colors.black45,
-                ),
-              ),
-            ],
-          );
-        }),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }
@@ -372,8 +369,8 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.record_voice_over_outlined,
-                size: 80, color: AppColors.primaryLight),
+            Image.asset('assets/images/sprout-mark.png',
+                height: 80, excludeFromSemantics: true),
             const SizedBox(height: 24),
             const Text(
               'Welcome to Sprout',
@@ -419,3 +416,117 @@ class _EmptyState extends StatelessWidget {
 
 // Quick-add dialog for initial profile creation
 /// What the add dialog returns when Restore from a backup is chosen
+
+/// The green band at the top: the Sprout mark and the question, like
+/// setup's Welcome screen
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.forest, AppColors.green],
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Two soft leaf-colored circles, just for warmth
+            const Positioned(
+              right: -40,
+              top: -30,
+              child: _Glow(size: 160, alpha: 0.14),
+            ),
+            const Positioned(
+              left: -50,
+              bottom: -70,
+              child: _Glow(size: 180, alpha: 0.10),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(24, topInset + 28, 24, 28),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset('assets/images/sprout-mark.png',
+                          height: 36, semanticLabel: 'Sprout AAC logo'),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Sprout',
+                        style: TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Who is communicating today?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: AppColors.fresh,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  final double size;
+  final double alpha;
+  const _Glow({required this.size, required this.alpha});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.leaf.withValues(alpha: alpha),
+        ),
+      );
+}
+
+/// Cards rise in gently, one after another, when the screen opens; at once
+/// when the device asks for less motion
+class _FadeIn extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const _FadeIn({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 260 + 50 * index.clamp(0, 6)),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child:
+            Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
+      ),
+      child: child,
+    );
+  }
+}

@@ -209,7 +209,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       ProfilePhoto(
                           name: widget.profile.name,
                           path: _avatarPath,
-                          radius: 14),
+                          radius: 14,
+                          color: profileColorFor(widget.profile.id)),
                       const SizedBox(width: 12),
                       Flexible(child: Text('Photo for ${widget.profile.name}')),
                     ],

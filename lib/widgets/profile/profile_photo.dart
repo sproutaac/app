@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../constants/app_theme.dart';
+import '../../services/contrast.dart';
 import '../../main.dart';
 import '../../models/database.dart';
 
@@ -85,7 +86,9 @@ enum _PhotoChoice { camera, library, remove }
 /// Asks how to get a photo, showing the current one first so a caregiver
 /// can see what they're replacing. Null if cancelled.
 Future<_PhotoChoice?> _askSource(BuildContext context, PhotoPicker picker,
-    {required String name, required String? current}) {
+    {required String name,
+    required String? current,
+    Color color = AppColors.primaryLight}) {
   final hasPhoto = current != null;
   return showDialog<_PhotoChoice>(
     context: context,
@@ -114,7 +117,8 @@ Future<_PhotoChoice?> _askSource(BuildContext context, PhotoPicker picker,
                           key: const Key('current-photo'),
                           name: name,
                           path: current,
-                          radius: 56),
+                          radius: 56,
+                          color: color),
                       const SizedBox(height: 12),
                       Text(
                         hasPhoto ? "$name's photo" : 'No photo for $name yet',
@@ -159,8 +163,9 @@ Future<bool> changeProfilePhoto(
     BuildContext context, WidgetRef ref, ChildProfile profile) async {
   final picker = ref.read(photoPickerProvider);
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final color = profileColorFor(profile.id);
   final choice = await _askSource(context, picker,
-      name: profile.name, current: profile.avatarPath);
+      name: profile.name, current: profile.avatarPath, color: color);
   if (choice == null) return false;
 
   final db = ref.read(dbProvider);
@@ -169,8 +174,8 @@ Future<bool> changeProfilePhoto(
     if (choice == _PhotoChoice.remove) {
       await db.setAvatarPath(profile.id, null);
       forgetPhoto(profile.avatarPath, dir);
-      _confirm(
-          messenger, profile.name, null, 'Photo removed for ${profile.name}');
+      _confirm(messenger, profile.name, null,
+          'Photo removed for ${profile.name}', color);
       return true;
     }
     final picked = await picker.pick(camera: choice == _PhotoChoice.camera);
@@ -178,7 +183,8 @@ Future<bool> changeProfilePhoto(
     final kept = await keepPhoto(picked, dir, profile.id);
     await db.setAvatarPath(profile.id, kept);
     forgetPhoto(profile.avatarPath, dir);
-    _confirm(messenger, profile.name, kept, 'Photo saved for ${profile.name}');
+    _confirm(
+        messenger, profile.name, kept, 'Photo saved for ${profile.name}', color);
     return true;
   } catch (_) {
     messenger?.showSnackBar(const SnackBar(
@@ -189,13 +195,13 @@ Future<bool> changeProfilePhoto(
 
 /// Says it worked, with the photo now in use
 void _confirm(ScaffoldMessengerState? messenger, String name, String? path,
-    String message) {
+    String message, Color color) {
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Row(
         children: [
-          ProfilePhoto(name: name, path: path, radius: 18),
+          ProfilePhoto(name: name, path: path, radius: 18, color: color),
           const SizedBox(width: 12),
           Expanded(child: Text(message)),
         ],
@@ -220,6 +226,22 @@ Future<String?> pickNewProfilePhoto(BuildContext context, WidgetRef ref,
 
 // ── Showing ──────────────────────────────────────────────────
 
+/// Each profile's own color, behind its letter and on its home screen card,
+/// so a child who can't read yet can find theirs. Bright enough for dark
+/// letters on all of them.
+const profileColors = [
+  Color(0xFF3DC46A), // leaf
+  Color(0xFF64B5F6), // sky
+  Color(0xFFFFB74D), // orange
+  Color(0xFFB39DDB), // lavender
+  Color(0xFFF48FB1), // pink
+  Color(0xFFFFD54F), // yellow
+  Color(0xFF4DD0C4), // teal
+];
+
+Color profileColorFor(int profileId) =>
+    profileColors[(profileId - 1) % profileColors.length];
+
 /// A round profile photo, or the name's first letter when there's no photo
 /// or it can't be read.
 class ProfilePhoto extends StatelessWidget {
@@ -227,20 +249,28 @@ class ProfilePhoto extends StatelessWidget {
   final String? path;
   final double radius;
 
-  const ProfilePhoto(
-      {super.key, required this.name, required this.path, this.radius = 44});
+  /// Behind the first letter when there's no photo
+  final Color color;
+
+  const ProfilePhoto({
+    super.key,
+    required this.name,
+    required this.path,
+    this.radius = 44,
+    this.color = AppColors.primaryLight,
+  });
 
   @override
   Widget build(BuildContext context) {
     final initial = Container(
-      color: AppColors.primaryLight,
+      color: color,
       alignment: Alignment.center,
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
         style: TextStyle(
           fontSize: radius * 0.8,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: readableOn(color),
         ),
       ),
     );

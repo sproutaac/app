@@ -20,6 +20,14 @@ String readableTextOn(String hex) {
   return onWhite >= onDark ? '#FFFFFF' : darkText;
 }
 
+/// White or near-black, whichever reads better on [color]
+Color readableOn(Color color) {
+  final l = color.computeLuminance();
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (_darkLuminance + 0.05)
+      ? const Color(0xFFFFFFFF)
+      : const Color(0xFF1C1C1A);
+}
+
 /// The same, as a [Color], for drawing
 Color readableTextColorOn(String hex) =>
     readableTextOn(hex) == '#FFFFFF'
