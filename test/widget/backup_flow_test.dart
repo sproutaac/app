@@ -287,7 +287,7 @@ void main() {
     await tester.runAsync(fresh.close);
   });
 
-  testWidgets('the home screen add dialog restores a backup alongside (#50)',
+  testWidgets('adding a profile from home can restore a backup alongside (#50)',
       (tester) async {
     files.toPick = await tester.runAsync(
         () => BackupService(db, imagesDir: () async => tmp).createBackup());
@@ -300,8 +300,11 @@ void main() {
       child: const MaterialApp(home: ProfileSelectionScreen()),
     ));
     await settle(tester);
+    // Add Child opens setup (#53); its Welcome screen has the restore
     await tester.tap(find.text('Add Child'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(StepWelcome), findsOneWidget);
     await tester.tap(find.text('Restore from a backup'));
     await settle(tester);
 
@@ -314,6 +317,9 @@ void main() {
         (await other.getAllProfiles()).map((p) => p.name).toList()..sort());
     expect(names, ['Alex', 'Sam']);
     expect(find.text('Backup restored.'), findsOneWidget);
+    // Back on the home screen, not left in setup
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(StepWelcome), findsNothing);
     await finish(tester);
     await tester.runAsync(other.close);
   });

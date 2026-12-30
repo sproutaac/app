@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/profile/profile_photo.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
 
@@ -76,13 +77,38 @@ class _StepProfileState extends ConsumerState<StepProfile> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                    color: Color(0xFF1A8C45), width: 2),
+                borderSide:
+                    const BorderSide(color: Color(0xFF1A8C45), width: 2),
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 14),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
             onChanged: notifier.setChildName,
+          ),
+          const SizedBox(height: 12),
+
+          // ── Photo (optional): find their board by their face (#43) ──────
+          Row(
+            children: [
+              ProfilePhoto(
+                name: state.childName.isEmpty ? '?' : state.childName,
+                path: state.photoPath,
+                radius: 24,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                  child: TextButton.icon(
+                onPressed: () async {
+                  final picked = await pickNewProfilePhoto(context, ref,
+                      name: childFirstName, current: state.photoPath);
+                  if (picked != null) notifier.setPhoto(picked);
+                },
+                icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                label: Text(state.photoPath == null
+                    ? 'Add a photo (optional)'
+                    : 'Change photo'),
+              )),
+            ],
           ),
 
           const SizedBox(height: 28),
@@ -133,8 +159,7 @@ class _StepProfileState extends ConsumerState<StepProfile> {
               ChoiceChipOption(
                 label: "I'll set up later",
                 selected: state.accessMethod == AccessMethod.setupLater,
-                onTap: () =>
-                    notifier.setAccessMethod(AccessMethod.setupLater),
+                onTap: () => notifier.setAccessMethod(AccessMethod.setupLater),
               ),
             ],
           ),

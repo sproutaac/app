@@ -48,7 +48,16 @@ class OnboardingGate extends ConsumerWidget {
 // ─── Onboarding Flow ──────────────────────────────────────────────────────────
 
 class OnboardingFlow extends ConsumerStatefulWidget {
-  const OnboardingFlow({super.key});
+  /// Set when the home screen opens setup to add a profile (#53): called
+  /// when it's done (or a backup was restored), instead of leaving first run.
+  /// Null on first run.
+  final VoidCallback? onFinished;
+
+  /// Whether the device has no profiles yet: restore then replaces nothing,
+  /// so it doesn't ask whether to add or replace.
+  final bool emptyDevice;
+
+  const OnboardingFlow({super.key, this.onFinished, this.emptyDevice = true});
 
   @override
   ConsumerState<OnboardingFlow> createState() => _OnboardingFlowState();
@@ -66,6 +75,29 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
         curve: Curves.easeInOut,
       );
     }
+  }
+
+  Future<void> _cancel() async {
+    final leave = _currentPage == 0 ||
+        await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Stop adding this profile?'),
+                content: const Text("What you've entered so far won't be saved."),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Keep going'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Stop'),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   void _previousPage() {
@@ -94,12 +126,16 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
             physics: const NeverScrollableScrollPhysics(), // navigation is explicit
             onPageChanged: (page) => setState(() => _currentPage = page),
             children: [
-              StepWelcome(onNext: _nextPage),
+              StepWelcome(
+                onNext: _nextPage,
+                onRestored: widget.onFinished,
+                emptyDevice: widget.emptyDevice,
+              ),
               StepProfile(onNext: _nextPage, onBack: _previousPage),
               StepTemplate(onNext: _nextPage, onBack: _previousPage),
               StepPersonalize(onNext: _nextPage, onBack: _previousPage),
               StepPin(onNext: _nextPage, onBack: _previousPage), // #52
-              const StepDone(),
+              StepDone(onFinished: widget.onFinished),
             ],
           ),
           // Progress dots (hidden on welcome and done screens)
@@ -111,6 +147,19 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
               child: _ProgressDots(
                 current: _currentPage - 1,
                 total: _totalPages - 2, // exclude welcome + done
+              ),
+            ),
+          // Opened from the home screen: a way out (#53)
+          if (widget.onFinished != null && _currentPage < _totalPages - 1)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 4,
+              right: 8,
+              child: IconButton(
+                key: const Key('cancel-setup'),
+                tooltip: 'Cancel adding a profile',
+                icon: Icon(Icons.close,
+                    color: _currentPage == 0 ? Colors.white : Colors.black54),
+                onPressed: _cancel,
               ),
             ),
         ],

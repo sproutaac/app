@@ -520,6 +520,31 @@ void main() {
       expect(find.text('Open the board'), findsOneWidget);
     });
 
+    testWidgets('opened from the home screen, the done button goes back (#53)',
+        (tester) async {
+      final db = makeTestDb();
+      final symbols = MockSymbolService();
+      stubSymbolService(symbols);
+      final tts = MockTtsService();
+      stubTtsService(tts);
+      addTearDown(db.close);
+      var finished = 0;
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: allOverrides(db: db, symbols: symbols, tts: tts),
+        child: MaterialApp(
+            home: Scaffold(body: StepDone(onFinished: () => finished++))),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(Duration.zero);
+      await tester.pump(const Duration(milliseconds: 600));
+
+      await tester.tap(find.text('Open the board'));
+      await tester.pump();
+      expect(finished, 1);
+    });
+
     testWidgets("shows child name in completion message", (tester) async {
       final db = makeTestDb();
       final symbols = MockSymbolService();

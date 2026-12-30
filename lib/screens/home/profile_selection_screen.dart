@@ -4,7 +4,6 @@
 // Large, friendly, minimal UI — children may use this too.
 // ============================================================
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main.dart';
@@ -13,6 +12,8 @@ import '../../constants/app_theme.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../../services/pin_store.dart';
 import '../../widgets/pin/pin_dialogs.dart';
+import '../../onboarding/onboarding_flow.dart';
+import '../../onboarding/onboarding_provider.dart';
 import '../backup/backup_flow.dart';
 import '../communication/communication_screen.dart';
 
@@ -79,7 +80,7 @@ class ProfileSelectionScreen extends ConsumerWidget {
                   if (profiles.isEmpty) {
                     return _EmptyState(
                         onAdd: () =>
-                            _addProfile(context, ref, db, emptyDevice: true));
+                            _addProfile(context, ref, emptyDevice: true));
                   }
 
                   // Centered, as wide as the cards need, on wide screens
@@ -102,7 +103,7 @@ class ProfileSelectionScreen extends ConsumerWidget {
                         itemBuilder: (context, index) {
                           if (index == profiles.length) {
                             return _AddProfileCard(
-                              onTap: () => _addProfile(context, ref, db),
+                              onTap: () => _addProfile(context, ref),
                             );
                           }
                           return _ProfileCard(
@@ -193,17 +194,18 @@ class ProfileSelectionScreen extends ConsumerWidget {
     messenger?.showSnackBar(SnackBar(content: Text("Deleted $name's profile")));
   }
 
-  Future<void> _addProfile(BuildContext context, WidgetRef ref, AppDatabase db,
+  /// Adding a profile goes through the same setup as first run (#53):
+  /// starter board, favorites, photo, PIN, or restore from a backup
+  Future<void> _addProfile(BuildContext context, WidgetRef ref,
       {bool emptyDevice = false}) async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (_) => _QuickAddProfileDialog(db: db),
-    );
-    // Bring profiles in from a backup instead (#50): preview, then add them
-    // alongside or replace what's here
-    if (choice == _restoreChoice && context.mounted) {
-      await runRestore(context, ref, emptyDevice: emptyDevice);
-    }
+    ref.invalidate(onboardingProvider); // start from blank answers
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (route) => OnboardingFlow(
+        emptyDevice: emptyDevice,
+        onFinished: () => Navigator.of(route).pop(),
+      ),
+    ));
   }
 }
 
@@ -417,183 +419,3 @@ class _EmptyState extends StatelessWidget {
 
 // Quick-add dialog for initial profile creation
 /// What the add dialog returns when Restore from a backup is chosen
-const _restoreChoice = 'restore';
-
-class _QuickAddProfileDialog extends ConsumerStatefulWidget {
-  final AppDatabase db;
-  const _QuickAddProfileDialog({required this.db});
-
-  @override
-  ConsumerState<_QuickAddProfileDialog> createState() =>
-      _QuickAddProfileDialogState();
-}
-
-class _QuickAddProfileDialogState
-    extends ConsumerState<_QuickAddProfileDialog> {
-  final _nameController = TextEditingController();
-  int _gridSize = 9; // 3x3 default
-  bool _saving = false;
-  String? _photo; // picked, copied in once the profile exists (#43)
-  // Every board has its own Edit Mode PIN, chosen here (#52)
-  final _pin = TextEditingController();
-  final _pinConfirm = TextEditingController();
-  String? _pinError;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _pin.dispose();
-    _pinConfirm.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Create Child Profile'),
-      content: SingleChildScrollView(
-          child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Column(
-              children: [
-                ProfilePhoto(
-                  name:
-                      _nameController.text.isEmpty ? '?' : _nameController.text,
-                  path: _photo,
-                  radius: 36,
-                ),
-                TextButton.icon(
-                  onPressed: () async {
-                    final name = _nameController.text.trim();
-                    final picked = await pickNewProfilePhoto(context, ref,
-                        name: name.isEmpty ? 'this child' : name,
-                        current: _photo);
-                    if (picked != null && mounted) {
-                      setState(() => _photo = picked);
-                    }
-                  },
-                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                  label: Text(_photo == null ? 'Add a photo' : 'Change photo'),
-                ),
-              ],
-            ),
-          ),
-          TextField(
-            controller: _nameController,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Child\'s name',
-              hintText: 'e.g. Alex',
-            ),
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-          ),
-          const SizedBox(height: 20),
-          const Text('Starting grid size:',
-              style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 9, label: Text('3×3\n9 cells')),
-              ButtonSegment(value: 16, label: Text('4×4\n16 cells')),
-              ButtonSegment(value: 25, label: Text('5×5\n25 cells')),
-            ],
-            selected: {_gridSize},
-            onSelectionChanged: (v) => setState(() => _gridSize = v.first),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'You can change this later.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-          const SizedBox(height: 20),
-          const Text('Edit Mode PIN',
-              style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          const Text(
-            "4 digits, so children can't accidentally edit this board.",
-            style: TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-          PinFields(
-            pin: _pin,
-            confirm: _pinConfirm,
-            error: _pinError,
-            onChanged: () => setState(() => _pinError = null),
-            onSubmitted: _save,
-          ),
-        ],
-      )),
-      actions: [
-        TextButton.icon(
-          icon: const Icon(Icons.restore_outlined),
-          label: const Text('Restore from a backup'),
-          onPressed:
-              _saving ? null : () => Navigator.pop(context, _restoreChoice),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Create'),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _save() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
-    final pinProblemText = pinProblem(_pin.text, _pinConfirm.text);
-    if (pinProblemText != null) {
-      setState(() => _pinError = pinProblemText);
-      return;
-    }
-
-    setState(() => _saving = true);
-
-    final cols = _gridSize == 9
-        ? 3
-        : _gridSize == 16
-            ? 4
-            : 5;
-
-    final profileId =
-        await widget.db.insertProfile(ChildProfilesCompanion.insert(
-      name: name,
-      gridColumns: Value(cols),
-      gridRows: Value(cols),
-    ));
-    await ref.read(pinStoreProvider).setPin(profileId, _pin.text.trim());
-    if (_photo != null) {
-      try {
-        final dir = await ref.read(photosDirProvider)();
-        await widget.db
-            .setAvatarPath(profileId, await keepPhoto(_photo!, dir, profileId));
-      } catch (_) {
-        // The profile matters more than the photo; it can be added later
-      }
-    }
-
-    // Create an empty home board so CommunicationScreen has something to stream
-    await widget.db.insertBoard(BoardsCompanion.insert(
-      childId: profileId,
-      name: 'Home Board',
-      isHomeBoard: const Value(true),
-      gridColumns: Value(cols),
-      gridRows: Value(cols),
-    ));
-
-    if (mounted) Navigator.pop(context);
-  }
-}

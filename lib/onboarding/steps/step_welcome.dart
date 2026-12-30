@@ -9,7 +9,17 @@ import '../onboarding_provider.dart';
 
 class StepWelcome extends ConsumerWidget {
   final VoidCallback onNext;
-  const StepWelcome({super.key, required this.onNext});
+
+  /// Opened from the home screen (#53): called after a restore
+  final VoidCallback? onRestored;
+  final bool emptyDevice;
+
+  const StepWelcome({
+    super.key,
+    required this.onNext,
+    this.onRestored,
+    this.emptyDevice = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,7 +129,13 @@ class StepWelcome extends ConsumerWidget {
                 // backup instead of starting over (#18)
                 TextButton(
                   onPressed: () async {
-                    if (await runRestore(context, ref, emptyDevice: true)) {
+                    if (!await runRestore(context, ref,
+                        emptyDevice: emptyDevice)) {
+                      return;
+                    }
+                    if (onRestored != null) {
+                      onRestored!();
+                    } else {
                       final prefs = await SharedPreferences.getInstance();
                       await prefs.setBool('onboarding_complete', true);
                       ref.invalidate(onboardingCompleteProvider);

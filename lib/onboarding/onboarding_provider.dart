@@ -95,6 +95,8 @@ class OnboardingState {
   final Map<String, SymbolResult> favoriteDetails;
   /// The board's Edit Mode PIN, saved (hashed) with the profile (#52)
   final String? pin;
+  /// A photo picked in setup, copied in once the profile exists (#43, #53)
+  final String? photoPath;
   final bool isComplete;
 
   const OnboardingState({
@@ -105,6 +107,7 @@ class OnboardingState {
     this.favoriteSymbols = const [],
     this.favoriteDetails = const {},
     this.pin,
+    this.photoPath,
     this.isComplete = false,
   });
 
@@ -122,6 +125,7 @@ class OnboardingState {
     List<String>? favoriteSymbols,
     Map<String, SymbolResult>? favoriteDetails,
     String? pin,
+    String? photoPath,
     bool? isComplete,
   }) {
     return OnboardingState(
@@ -132,6 +136,7 @@ class OnboardingState {
       favoriteSymbols: favoriteSymbols ?? this.favoriteSymbols,
       favoriteDetails: favoriteDetails ?? this.favoriteDetails,
       pin: pin ?? this.pin,
+      photoPath: photoPath ?? this.photoPath,
       isComplete: isComplete ?? this.isComplete,
     );
   }
@@ -169,6 +174,8 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
   }
 
   void setPin(String pin) => state = state.copyWith(pin: pin);
+
+  void setPhoto(String path) => state = state.copyWith(photoPath: path);
 
   void removeFavoriteSymbol(String symbolId) {
     state = state.copyWith(

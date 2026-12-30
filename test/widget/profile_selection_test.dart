@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/screens/home/profile_selection_screen.dart';
-import 'package:sprout_aac/services/pin_store.dart';
+import 'package:sprout_aac/onboarding/onboarding.dart';
 
 import '../helpers/test_helpers.dart';
 
@@ -18,7 +18,8 @@ Widget _wrap(AppDatabase db) => ProviderScope(
 // (before _verifyInvariants) rather than in tearDown.
 Future<void> _driftFlush(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
-  await tester.pump(Duration.zero); // elapse zero time to fire Duration.zero timers
+  await tester
+      .pump(Duration.zero); // elapse zero time to fire Duration.zero timers
 }
 
 void main() {
@@ -69,96 +70,80 @@ void main() {
     await _driftFlush(tester);
   });
 
-  testWidgets('tapping Create First Profile opens dialog', (tester) async {
+  // Adding a profile goes through setup, like first run (#53)
+  testWidgets('Create First Profile opens setup', (tester) async {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Create First Profile'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create Child Profile'), findsOneWidget);
+    expect(find.byType(StepWelcome), findsOneWidget);
+    expect(find.text('Restore from a backup'), findsOneWidget);
 
     await _driftFlush(tester);
   });
 
-  testWidgets('tapping Add Child card opens dialog', (tester) async {
+  testWidgets('Add Child opens setup; closing it on Welcome goes back home',
+      (tester) async {
     await db.insertProfile(ChildProfilesCompanion.insert(name: 'Alex'));
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Add Child'));
     await tester.pumpAndSettle();
+    expect(find.byType(StepWelcome), findsOneWidget);
 
-    expect(find.text('Create Child Profile'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancel-setup')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StepWelcome), findsNothing);
+    expect(find.text('Alex'), findsOneWidget);
+    expect((await db.getAllProfiles()).length, 1);
 
     await _driftFlush(tester);
   });
 
-  testWidgets('quick-add dialog creates a profile on submit', (tester) async {
+  testWidgets('leaving setup partway asks first', (tester) async {
     await tester.pumpWidget(_wrap(db));
     await tester.pumpAndSettle();
-
     await tester.tap(find.text('Create First Profile'));
     await tester.pumpAndSettle();
-
-    await tester.enterText(
-        find.widgetWithText(TextField, '').first, 'Jordan');
-
-    // Select 4×4 grid
-    await tester.tap(find.text('4×4\n16 cells'));
+    await tester.tap(find.text("Let's go"));
     await tester.pumpAndSettle();
+    expect(find.byType(StepProfile), findsOneWidget);
 
-    // A PIN is required (#52): without one, nothing is made
-    await tester.tap(find.text('Create'));
+    await tester.tap(find.byKey(const Key('cancel-setup')));
     await tester.pumpAndSettle();
-    expect(find.text('PIN must be exactly 4 digits'), findsOneWidget);
-    expect(await db.getAllProfiles(), isEmpty);
-
-    await tester.enterText(find.byKey(const Key('pin-field')), '1357');
-    await tester.enterText(find.byKey(const Key('pin-confirm-field')), '1357');
-    await tester.tap(find.text('Create'));
+    expect(find.text('Stop adding this profile?'), findsOneWidget);
+    await tester.tap(find.text('Keep going'));
     await tester.pumpAndSettle();
+    expect(find.byType(StepProfile), findsOneWidget);
 
-    final profiles = await db.getAllProfiles();
-    final jordan = profiles.singleWhere((p) => p.name == 'Jordan');
-    final pins = ProviderScope.containerOf(
-            tester.element(find.byType(ProfileSelectionScreen)))
-        .read(pinStoreProvider);
-    expect(await pins.verify(jordan.id, '1357'), isTrue);
-
-    await _driftFlush(tester);
-  });
-
-  testWidgets('quick-add dialog cancel dismisses without saving',
-      (tester) async {
-    await tester.pumpWidget(_wrap(db));
+    await tester.tap(find.byKey(const Key('cancel-setup')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Create First Profile'));
+    await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Create Child Profile'), findsNothing);
+    expect(find.byType(StepProfile), findsNothing);
+    expect(find.text('Create First Profile'), findsOneWidget);
     expect(await db.getAllProfiles(), isEmpty);
 
     await _driftFlush(tester);
   });
 
-  testWidgets('quick-add Create button ignores empty name', (tester) async {
+  testWidgets('setup opened again starts from blank answers', (tester) async {
     await tester.pumpWidget(_wrap(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create First Profile'));
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(StepWelcome)));
+    container.read(onboardingProvider.notifier).setChildName('Old');
+    await tester.tap(find.byKey(const Key('cancel-setup')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Create First Profile'));
     await tester.pumpAndSettle();
-
-    // Do not enter a name — tap Create directly
-    await tester.tap(find.text('Create'));
-    await tester.pumpAndSettle();
-
-    // Dialog should still be open
-    expect(find.text('Create Child Profile'), findsOneWidget);
+    expect(container.read(onboardingProvider).childName, '');
 
     await _driftFlush(tester);
   });

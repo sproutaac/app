@@ -13,9 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/main.dart';
+import 'package:sprout_aac/onboarding/onboarding.dart';
+import 'package:sprout_aac/services/tts_service.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
-import 'package:sprout_aac/screens/home/profile_selection_screen.dart';
 import 'package:sprout_aac/services/symbol_service.dart';
 import 'package:sprout_aac/widgets/profile/profile_photo.dart';
 
@@ -23,12 +24,76 @@ import '../helpers/test_helpers.dart';
 
 // A real 1×1 PNG, so Image.file can decode it
 const _png = [
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
-  0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
-  0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0xF8,
+  0xCF,
+  0xC0,
+  0xF0,
+  0x1F,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0xFF,
+  0x89,
+  0x99,
+  0x3D,
+  0x1D,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ];
 
 class FakePhotoPicker implements PhotoPicker {
@@ -87,7 +152,8 @@ void main() {
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
+      await tester
+          .runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
@@ -137,7 +203,8 @@ void main() {
 
     expect(find.text('Take a photo'), findsNothing,
         reason: 'no camera on this device (the Mac)');
-    expect(find.text('Remove photo'), findsNothing, reason: 'nothing to remove');
+    expect(find.text('Remove photo'), findsNothing,
+        reason: 'nothing to remove');
     expect(find.text('No photo for Alex yet'), findsOneWidget);
     // A centered dialog, not a sheet from the bottom
     expect(find.byType(Dialog), findsOneWidget);
@@ -161,7 +228,8 @@ void main() {
     expect(p.extension(path), '.png');
     expect(File(path).readAsBytesSync(), _png);
     expect(picker.lastCamera, isFalse);
-    expect(File(picked).existsSync(), isTrue, reason: 'the original is untouched');
+    expect(File(picked).existsSync(), isTrue,
+        reason: 'the original is untouched');
     await finish(tester);
   });
 
@@ -178,7 +246,8 @@ void main() {
     await menuPhoto(tester);
     // The sheet shows the photo being replaced
     expect(find.text("Alex's photo"), findsOneWidget);
-    final shown = tester.widget<ProfilePhoto>(find.byKey(const Key('current-photo')));
+    final shown =
+        tester.widget<ProfilePhoto>(find.byKey(const Key('current-photo')));
     expect(shown.path, first);
     await tester.tap(find.text('Choose a photo'));
     await settle(tester);
@@ -232,32 +301,45 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a photo can be added when creating a profile', (tester) async {
+  testWidgets('a photo can be added in setup and is kept with the profile',
+      (tester) async {
+    late ProviderContainer container;
     await tester.pumpWidget(ProviderScope(
       overrides: overrides(),
-      child: const MaterialApp(home: ProfileSelectionScreen()),
+      child: Consumer(builder: (context, ref, _) {
+        container = ProviderScope.containerOf(context);
+        return MaterialApp(
+            home: Scaffold(body: StepProfile(onNext: () {}, onBack: () {})));
+      }),
     ));
-    await settle(tester);
-    await tester.tap(find.text('Create First Profile'));
-    await tester.pumpAndSettle();
-
+    await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'Alex');
-    await tester.tap(find.text('Add a photo'));
+    await tester.tap(find.text('Add a photo (optional)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose a photo'));
     await settle(tester);
     expect(find.text('Change photo'), findsOneWidget);
+    expect(container.read(onboardingProvider).photoPath, picked);
 
-    // Every new profile gets its own PIN (#52)
-    await tester.enterText(find.byKey(const Key('pin-field')), '2468');
-    await tester.enterText(find.byKey(const Key('pin-confirm-field')), '2468');
-    await tester.tap(find.text('Create'));
+    // The last screen makes the profile and copies the photo in
+    await tester.pumpWidget(const SizedBox());
+    final tts = MockTtsService();
+    stubTtsService(tts);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ...overrides(),
+        ttsServiceProvider.overrideWithValue(tts),
+        onboardingProvider.overrideWith((ref) => OnboardingNotifier()
+          ..setChildName('Alex')
+          ..setPhoto(picked)),
+      ],
+      child: const MaterialApp(home: Scaffold(body: StepDone())),
+    ));
+    await tester.pump(const Duration(milliseconds: 250));
     await settle(tester);
 
     final path = (await alex(tester)).avatarPath!;
     expect(p.isWithin(photos.path, path), isTrue);
-    // The card shows it
-    expect(find.bySemanticsLabel('Photo of Alex'), findsOneWidget);
     await finish(tester);
   });
 

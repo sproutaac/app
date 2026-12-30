@@ -11,12 +11,16 @@ import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
 import '../../services/contrast.dart';
 import '../../services/pin_store.dart';
+import '../../widgets/profile/profile_photo.dart';
 import '../../services/symbol_service.dart';
 import '../onboarding_provider.dart';
 import '../onboarding_widgets.dart';
 
 class StepDone extends ConsumerStatefulWidget {
-  const StepDone({super.key});
+  /// Opened from the home screen (#53): back to it when done
+  final VoidCallback? onFinished;
+
+  const StepDone({super.key, this.onFinished});
 
   @override
   ConsumerState<StepDone> createState() => _StepDoneState();
@@ -84,6 +88,16 @@ class _StepDoneState extends ConsumerState<StepDone>
     // The PIN chosen in setup, kept as a hash for this profile (#52)
     if (state.pin != null) {
       await ref.read(pinStoreProvider).setPin(profileId, state.pin!);
+    }
+
+    if (state.photoPath != null) {
+      try {
+        final dir = await ref.read(photosDirProvider)();
+        await db.setAvatarPath(
+            profileId, await keepPhoto(state.photoPath!, dir, profileId));
+      } catch (_) {
+        // The board matters more than the photo; it can be added later
+      }
     }
 
     // 2. Create home board
@@ -241,6 +255,10 @@ class _StepDoneState extends ConsumerState<StepDone>
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () {
+                        if (widget.onFinished != null) {
+                          widget.onFinished!();
+                          return;
+                        }
                         // Force OnboardingGate to re-read SharedPreferences
                         // (now true) so it swaps to ProfileSelectionScreen.
                         ref.invalidate(onboardingCompleteProvider);
