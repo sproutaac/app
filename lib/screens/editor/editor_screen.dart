@@ -12,11 +12,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../constants/app_theme.dart';
 import '../../main.dart';
 import '../../models/database.dart';
+import '../../services/pin_store.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../backup/backup_flow.dart';
 import 'cell_editor_sheet.dart';
@@ -63,21 +63,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     super.dispose();
   }
 
-  // macOS: the data-protection keychain (the plugin's default) needs a signed
-  // keychain-access-groups entitlement; without it every write fails with
-  // errSecMissingEntitlement and the editor never unlocked. The login keychain
-  // works in the sandbox as-is. No effect on iOS/Android.
-  static const _storage = FlutterSecureStorage(
-    mOptions: MacOsOptions(useDataProtectionKeyChain: false),
-  );
-  static const _pinKey = 'editor_pin';
-
+  // The PIN is kept as a salted hash by PinStore (#44): no Keychain prompt
+  // on the Mac after an update, and old v0.1.x PINs move over once.
   Future<void> _checkPin() async {
     bool ok;
+    final pins = ref.read(pinStoreProvider);
     try {
-      final stored = await _storage.read(key: _pinKey);
+      final hasPin = await pins.hasPin();
       if (!mounted) return;
-      ok = stored == null ? await _showSetPin() : await _showVerifyPin(stored);
+      ok = hasPin
+          ? await _showVerifyPin(pins, await pins.savedPinHasLetters())
+          : await _showSetPin(pins);
     } catch (_) {
       // Secure storage failed. Fail closed (no editing without a PIN), but
       // say why and leave, instead of sitting on a blank screen.
@@ -95,24 +91,25 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     }
   }
 
-  Future<bool> _showSetPin() async {
+  Future<bool> _showSetPin(PinStore pins) async {
     final pin = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const _SetPinDialog(),
     );
     if (pin != null) {
-      await _storage.write(key: _pinKey, value: pin);
+      await pins.setPin(pin);
       return true;
     }
     return false;
   }
 
-  Future<bool> _showVerifyPin(String stored) async {
+  Future<bool> _showVerifyPin(PinStore pins, bool allowLetters) async {
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _VerifyPinDialog(storedPin: stored),
+      builder: (_) =>
+          _VerifyPinDialog(verify: pins.verify, allowLetters: allowLetters),
     );
     return ok == true;
   }
@@ -569,8 +566,12 @@ class _SetPinDialogState extends State<_SetPinDialog> {
 }
 
 class _VerifyPinDialog extends StatefulWidget {
-  final String storedPin;
-  const _VerifyPinDialog({required this.storedPin});
+  final Future<bool> Function(String pin) verify;
+
+  /// A PIN set in v0.1.x may have letters (#42); it still has to unlock
+  final bool allowLetters;
+
+  const _VerifyPinDialog({required this.verify, this.allowLetters = false});
 
   @override
   State<_VerifyPinDialog> createState() => _VerifyPinDialogState();
@@ -586,8 +587,10 @@ class _VerifyPinDialogState extends State<_VerifyPinDialog> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_controller.text.trim() == widget.storedPin) {
+  Future<void> _submit() async {
+    final ok = await widget.verify(_controller.text.trim());
+    if (!mounted) return;
+    if (ok) {
       Navigator.pop(context, true);
     } else {
       _controller.clear();
@@ -601,8 +604,10 @@ class _VerifyPinDialogState extends State<_VerifyPinDialog> {
       title: const Text('Edit Mode PIN'),
       content: TextField(
         controller: _controller,
-        keyboardType: TextInputType.number,
-        inputFormatters: _pinFormatters,
+        keyboardType: widget.allowLetters
+            ? TextInputType.visiblePassword
+            : TextInputType.number,
+        inputFormatters: widget.allowLetters ? null : _pinFormatters,
         maxLength: 4,
         obscureText: true,
         autofocus: true,

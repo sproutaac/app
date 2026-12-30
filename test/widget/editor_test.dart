@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/main.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/widgets/grid/communication_grid.dart' show SymbolImage;
@@ -25,6 +26,8 @@ void main() {
   late Board board;
 
   setUp(() async {
+    // PinStore keeps a flag in the app's preferences (#44)
+    SharedPreferences.setMockInitialValues({});
     db = makeTestDb();
     symbols = MockSymbolService();
     stubSymbolService(symbols);

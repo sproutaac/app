@@ -13,6 +13,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/main.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
@@ -31,6 +32,8 @@ void main() {
   late Board board;
 
   setUp(() async {
+    // PinStore keeps a flag in the app's preferences (#44)
+    SharedPreferences.setMockInitialValues({});
     db = makeTestDb();
 
     final profileId = await db.insertProfile(ChildProfilesCompanion.insert(
@@ -243,6 +246,28 @@ void main() {
   });
 
   // ── _EditableGrid (unlocked) ──────────────────────────────────────────────
+
+  group('PIN from v0.1.x with letters (#44)', () {
+    setUp(() => mockSecureStorage(storedPin: 'ab12'));
+
+    testWidgets('the Enter PIN box takes letters and unlocks', (tester) async {
+      await openAndPumpToPinDialog(tester);
+      expect(find.text('Edit Mode PIN'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ab12');
+      await tester.pump();
+      expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          'ab12');
+      await tester.tap(find.text('Unlock'));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      await tester.pump();
+      expect(find.text('Tap a cell to edit · Tap empty slots to add'),
+          findsOneWidget);
+      await _driftFlush(tester);
+    });
+  });
 
   group('_EditableGrid', () {
     // Unlock editor by entering a valid PIN via the Set PIN dialog.

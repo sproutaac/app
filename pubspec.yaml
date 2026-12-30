@@ -36,6 +36,7 @@ dependencies:
 
   # Secure storage for caregiver PIN
   flutter_secure_storage: ^9.0.0
+  crypto: ^3.0.7
 
   # Onboarding completion flag
   shared_preferences: ^2.2.3

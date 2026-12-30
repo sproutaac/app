@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sprout_aac/models/database.dart';
 import 'package:sprout_aac/screens/communication/communication_screen.dart';
@@ -42,6 +43,8 @@ void main() {
   late ChildProfile profile;
 
   setUp(() async {
+    // PinStore keeps a flag in the app's preferences (#44)
+    SharedPreferences.setMockInitialValues({});
     db = makeTestDb();
     tts = MockTtsService();
     symbols = MockSymbolService();
