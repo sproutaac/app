@@ -2,7 +2,7 @@
 
 What changed in each release of Sprout AAC. The release workflow publishes a version's section as its GitHub release notes, so every release needs one before it's tagged. Each section starts with `## vX.Y.Z — Title`; the title becomes the release name.
 
-## v0.2.0 — Backup, predictions and layout
+## v0.2.0 — Backup, predictions and easier editing
 
 Free, open-source AAC app for children with autism, cerebral palsy, and developmental delays. This release runs on macOS; iPad, iPhone and Android test builds come with v1.0.
 
@@ -20,6 +20,7 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 ### Changed
 - **Fits phones and tablets.** Checked on 9 device sizes; onboarding scrolls on short screens, phones stay upright so buttons stay at least 60 pt, and tablets turn freely ([#16](https://github.com/sproutaac/app/issues/16))
 - **Changing a button's picture comes first in Edit Cell**: the current picture, big, with Change picture. Picking a new symbol changes the word to match unless you typed one, and saving confirms it ([#47](https://github.com/sproutaac/app/issues/47))
+- **A warmer look.** The home screen has a green header and gives each child their own color, on their card and behind their letter, so a child who can't read yet can find their board by color. The board sits on cream with a line in the child's color under the sentence bar, and Speak stands out when there are words. Edit Mode shows whose board it is ([#54](https://github.com/sproutaac/app/issues/54))
 - **Edit Mode opens faster** and shows each button's own photo, using the symbols the board already saved ([#43](https://github.com/sproutaac/app/issues/43))
 
 ### Fixed
