@@ -59,6 +59,8 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 - [x] PIN kept as a salted hash ([#44](https://github.com/sproutaac/app/issues/44)): in the app's own storage on the Mac (the Keychain asked for the login password after every update, because builds are unsigned until v1.0) and in secure storage on iPad, iPhone and Android. A v0.1.x PIN moves over once, and one with letters still unlocks.
 - [x] Move and swap buttons ([#45](https://github.com/sproutaac/app/issues/45)): in Edit Mode, drag a button onto another to swap them or onto an empty spot to move it (press and hold first on touch screens), or tap "Move or swap" in its editor and then tap the new spot. Every change can be undone. Buttons still never move unless a caregiver moves them.
 - [x] Changing a button's picture, first in Edit Cell ([#47](https://github.com/sproutaac/app/issues/47)): the current picture at a glance with Change picture; a new symbol brings its word along unless one was typed, and replaces the button's own photo. Saving and every move show a short confirmation, with Undo for moves.
+- [x] Add a word ([#48](https://github.com/sproutaac/app/issues/48)): tap an empty spot in Edit Mode, or Add a word in its bar, search, and pick a picture. The button is set up the way setup builds boards: a word from a starter board gets that board's color and spoken text, and any other word gets the Fitzgerald Key color for its ARASAAC word type (people yellow, actions green, describing words purple, things orange, social words pink), with whichever of white or dark text reads better. "Set it up by hand" opens the full form.
+- [x] Edit Cell saves the chosen color ([#49](https://github.com/sproutaac/app/issues/49)); since v0.1.0 it had saved near-black.
 - [x] Favorites from setup on the board ([#46](https://github.com/sproutaac/app/issues/46)): the favorites picked in setup used to be dropped. Edit Mode now shows them in a row above the board: drag one onto a spot or tap it and then a spot. Replacing a word asks first and keeps the button's spot and color.
 - [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
 
@@ -69,7 +71,7 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 | Version | Focus | What's in it |
 |---|---|---|
 | [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
-| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and layout | **Local backup and restore**, the word prediction strip, profile photos, moving and swapping buttons in Edit Mode, setup's favorites on the board, a phone and tablet layout pass, macOS builds attached to each release automatically |
+| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and layout | **Local backup and restore**, the word prediction strip, profile photos, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, a phone and tablet layout pass, macOS builds attached to each release automatically |
 | [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
 | [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | iPad and iPhone (TestFlight) and Android (Play testing) test builds, a beta with families and SLPs, accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
@@ -141,6 +143,7 @@ lib/
 ├── services/
 │   ├── tts_service.dart             # flutter_tts wrapper, per-child voice settings
 │   ├── pin_store.dart               # Edit Mode PIN as a salted hash
+│   ├── card_style.dart              # A new button's default color (starter boards, word type)
 │   └── symbol_service.dart          # ARASAAC API + local disk cache
 ├── screens/
 │   ├── home/
@@ -200,6 +203,7 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - `orientation_test.dart` — phones locked upright, tablets free, the 600 pt line
 - `migration_test.dart` — real schema version 1 and 2 database files upgraded to version 3: the prediction setting arrives off, favorites arrive empty, and every row is kept
 - `pin_store_test.dart` — the PIN stored only as a salted hash, a v0.1.x PIN moved over once (and never read again), a denied Keychain read leading to a new PIN, letter PINs, and where each platform keeps it
+- `card_style_test.dart` — a new button's color: starter-board words, each ARASAAC word type, people by category, and readable text
 - `arrange_board_test.dart` — swapping and moving buttons (nothing else moves, Undo), replacing a word with a favorite (keeps spot and color, drops the old photo and spoken text), and the favorites stored with a profile
 - `backup_service_test.dart` — backup → restore round trips across two databases covering every table (ids, cell positions, navigation links, photos), Add mode id remapping, rejected files (not a zip, wrong format, newer version, damaged, paths outside `images/`), a failed restore changing nothing, and the OBF copy
 
@@ -209,7 +213,7 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - `communication_grid_test.dart` — tap actions (speak, navigate, backspace, clear), invisible cells
 - `editor_test.dart` — PIN set/verify flow (including Enter-key submit), Done button pop, tap empty slot / filled cell to open `CellEditorSheet`, new/edit cell, save, delete confirmation, action type switching
 - `editor_screen_test.dart` — additional `_EditableGrid` / `_EditableCell` unit scenarios, and an old letter PIN unlocking
-- `editor_arrange_test.dart` — dragging to swap and move (press and hold on touch, mouse drag on the Mac), Move or swap by tapping, Cancel, the favorites tray (drag, tap, replace confirmation, Not now) and Undo
+- `editor_arrange_test.dart` — dragging to swap and move (press and hold on touch, mouse drag on the Mac), Move or swap by tapping, Cancel, the favorites tray (drag, tap, replace confirmation, Not now), Add a word (from an empty spot and from the bar, with its default look) and Undo
 - `tts_service_test.dart` — `TtsService` platform channel interactions
 - `symbol_picker_test.dart` — search states: spinner, no results, results, selection, offline error
 - `onboarding_test.dart` — `OnboardingGate` gating logic (complete, not complete, error, loading)

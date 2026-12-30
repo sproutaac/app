@@ -12,6 +12,7 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 - **Profile photos**, so each child can find their own board on a shared device. Take or choose one when creating a profile or from Edit Mode's menu ([#43](https://github.com/sproutaac/app/issues/43))
 - **Move and swap buttons in Edit Mode.** Drag a button onto another to swap them, or onto an empty spot to move it (press and hold first on touch screens). Or tap "Move or swap" in the button's editor, then tap where it should go. Undo is one tap away. Buttons still never move unless a caregiver moves them ([#45](https://github.com/sproutaac/app/issues/45))
 - **Favorites from setup reach the board.** The up-to-3 favorites picked during setup used to be dropped; now Edit Mode shows them above the board. Drag one onto the button it should replace or an empty spot, or tap it and then a spot. Replacing a word asks first ([#46](https://github.com/sproutaac/app/issues/46))
+- **Add a word in two taps.** In Edit Mode, tap an empty spot (or Add a word in the bar), search, and pick a picture: the button is made with the right color for its kind of word, the way setup builds boards. Fine-tune it afterward in Edit Cell ([#48](https://github.com/sproutaac/app/issues/48))
 - **macOS builds attached to every release automatically** ([#20](https://github.com/sproutaac/app/issues/20))
 
 ### Changed
@@ -22,6 +23,7 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 ### Fixed
 - **Edit Mode's buttons fill their squares** instead of showing as thin strips ([#16](https://github.com/sproutaac/app/issues/16))
 - **Long single words fit** instead of breaking mid-word, like "bathroo / m" ([#16](https://github.com/sproutaac/app/issues/16))
+- **Edit Cell saves the color you choose.** Since v0.1.0 every color saved from Edit Cell came out near-black ([#49](https://github.com/sproutaac/app/issues/49))
 - **The Edit Mode PIN takes digits only** ([#42](https://github.com/sproutaac/app/issues/42))
 - **No Keychain password prompt on the Mac** when opening Edit Mode after an update. The PIN is now kept as a salted hash in the app's own storage on macOS, and in secure storage on iPad, iPhone and Android, instead of as plain text ([#44](https://github.com/sproutaac/app/issues/44))
 
