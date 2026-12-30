@@ -6,6 +6,8 @@
 //         optional speak-text override.
 // ============================================================
 
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
@@ -45,7 +47,30 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
   late String _actionType;
   String? _symbolId;
   String? _symbolUrl;
+  String? _customImagePath;
   bool _saving = false;
+
+  /// The symbol search is open (from the start for a new button)
+  late bool _searching = widget.cell == null;
+
+  /// The word was typed here, so picking a picture leaves it alone
+  bool _labelTyped = false;
+
+  bool get _hasPicture =>
+      _customImagePath != null || (_symbolUrl?.isNotEmpty ?? false);
+
+  Widget _picture() {
+    const broken = Icon(Icons.image_not_supported_outlined, color: Colors.grey);
+    if (_customImagePath != null) {
+      return Image.file(File(_customImagePath!),
+          fit: BoxFit.contain, errorBuilder: (_, __, ___) => broken);
+    }
+    if (_symbolUrl?.isNotEmpty ?? false) {
+      return Image.network(_symbolUrl!,
+          fit: BoxFit.contain, errorBuilder: (_, __, ___) => broken);
+    }
+    return const Icon(Icons.image_outlined, color: Colors.black26, size: 36);
+  }
 
   @override
   void initState() {
@@ -57,6 +82,7 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
     _actionType = c?.actionType ?? 'speak';
     _symbolId = c?.symbolId;
     _symbolUrl = c?.symbolUrl;
+    _customImagePath = c?.customImagePath;
   }
 
   @override
@@ -93,15 +119,14 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
     setState(() => _saving = true);
 
     await widget.db.upsertCell(BoardCellsCompanion(
-      id: widget.cell != null
-          ? Value(widget.cell!.id)
-          : const Value.absent(),
+      id: widget.cell != null ? Value(widget.cell!.id) : const Value.absent(),
       boardId: Value(widget.boardId),
       rowIndex: Value(widget.row),
       colIndex: Value(widget.col),
       label: Value(label),
       symbolId: Value(_symbolId),
       symbolUrl: Value(_symbolUrl),
+      customImagePath: Value(_customImagePath),
       backgroundColor: Value(_colorToHex(_bgColor)),
       textColor: Value(_textColorHex),
       actionType: Value(_actionType),
@@ -111,7 +136,12 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
       updatedAt: Value(DateTime.now()),
     ));
 
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    // Confirm it, like every change in Edit Mode
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.pop(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text('Saved “$label”')));
   }
 
   Future<void> _delete() async {
@@ -121,8 +151,7 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Delete cell?'),
-        content: Text(
-            'Remove "${widget.cell!.label}" from the board?'),
+        content: Text('Remove "${widget.cell!.label}" from the board?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -185,8 +214,7 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
                 const Spacer(),
                 if (!isNew)
                   IconButton(
-                    icon: const Icon(Icons.delete_outline,
-                        color: Colors.red),
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
                     tooltip: 'Delete cell',
                     onPressed: _delete,
                   ),
@@ -209,67 +237,87 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
             ],
             const SizedBox(height: 20),
 
+            // ── Picture ───────────────────────────────────────────────────────
+            // First, and big: changing a button's picture is the main edit
+            const _SectionLabel('Picture'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Container(
+                  key: const Key('current-picture'),
+                  width: 88,
+                  height: 88,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _picture(),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FilledButton.icon(
+                        icon:
+                            Icon(_searching ? Icons.expand_less : Icons.search),
+                        label: Text(_searching
+                            ? 'Close search'
+                            : (_hasPicture
+                                ? 'Change picture'
+                                : 'Find a picture')),
+                        onPressed: () =>
+                            setState(() => _searching = !_searching),
+                      ),
+                      if (_hasPicture)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.grey.shade700),
+                          onPressed: () => setState(() {
+                            _symbolId = null;
+                            _symbolUrl = null;
+                            _customImagePath = null;
+                          }),
+                          child: const Text('Remove picture'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (_searching) ...[
+              const SizedBox(height: 12),
+              SymbolPicker(
+                selectedIds: _symbolId != null ? {_symbolId!} : {},
+                onSelected: (symbol) => setState(() {
+                  _symbolId = symbol.id;
+                  _symbolUrl = symbol.imageUrl;
+                  _customImagePath = null; // the photo would still show
+                  _searching = false;
+                  // The word follows the new picture unless it was typed
+                  // here; it can still be changed below
+                  if (!_labelTyped || _labelController.text.trim().isEmpty) {
+                    _labelController.text = symbol.label;
+                  }
+                }),
+              ),
+            ],
+            const SizedBox(height: 20),
+
             // ── Label ─────────────────────────────────────────────────────────
             const _SectionLabel('Label'),
             const SizedBox(height: 8),
             TextField(
+              key: const Key('label-field'),
+              // Scroll the whole box above the keyboard, not just the cursor
+              scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 56),
               controller: _labelController,
+              onChanged: (_) => _labelTyped = true,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 hintText: 'e.g. "more", "dog", "help"',
               ),
-            ),
-            const SizedBox(height: 20),
-
-            // ── Symbol ────────────────────────────────────────────────────────
-            const _SectionLabel('Symbol'),
-            const SizedBox(height: 8),
-
-            // Current symbol preview + remove
-            if (_symbolUrl != null) ...[
-              Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Image.network(
-                      _symbolUrl!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                          Icons.image_not_supported,
-                          color: Colors.grey),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                        foregroundColor: Colors.grey.shade600),
-                    onPressed: () => setState(() {
-                      _symbolId = null;
-                      _symbolUrl = null;
-                    }),
-                    icon: const Icon(Icons.close, size: 16),
-                    label: const Text('Remove'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            SymbolPicker(
-              selectedIds: _symbolId != null ? {_symbolId!} : {},
-              onSelected: (symbol) => setState(() {
-                _symbolId = symbol.id;
-                _symbolUrl = symbol.imageUrl;
-                // Auto-fill label if blank
-                if (_labelController.text.trim().isEmpty) {
-                  _labelController.text = symbol.label;
-                }
-              }),
             ),
             const SizedBox(height: 20),
 
@@ -290,16 +338,14 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
                       color: color,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected
-                            ? AppColors.primary
-                            : Colors.grey.shade300,
+                        color:
+                            selected ? AppColors.primary : Colors.grey.shade300,
                         width: selected ? 3 : 1,
                       ),
                       boxShadow: selected
                           ? [
                               BoxShadow(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.4),
+                                color: AppColors.primary.withValues(alpha: 0.4),
                                 blurRadius: 6,
                               )
                             ]
@@ -316,23 +362,16 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _actionType,
-              decoration:
-                  const InputDecoration(border: OutlineInputBorder()),
+              decoration: const InputDecoration(border: OutlineInputBorder()),
               items: const [
+                DropdownMenuItem(value: 'speak', child: Text('Speak label')),
+                DropdownMenuItem(value: 'navigate', child: Text('Go to board')),
+                DropdownMenuItem(value: 'back', child: Text('Go back')),
+                DropdownMenuItem(value: 'clear', child: Text('Clear sentence')),
                 DropdownMenuItem(
-                    value: 'speak', child: Text('Speak label')),
-                DropdownMenuItem(
-                    value: 'navigate', child: Text('Go to board')),
-                DropdownMenuItem(
-                    value: 'back', child: Text('Go back')),
-                DropdownMenuItem(
-                    value: 'clear', child: Text('Clear sentence')),
-                DropdownMenuItem(
-                    value: 'backspace',
-                    child: Text('Remove last word')),
+                    value: 'backspace', child: Text('Remove last word')),
               ],
-              onChanged: (v) =>
-                  setState(() => _actionType = v ?? 'speak'),
+              onChanged: (v) => setState(() => _actionType = v ?? 'speak'),
             ),
 
             // Speak text override — only relevant for 'speak' action
@@ -342,8 +381,7 @@ class _CellEditorSheetState extends State<CellEditorSheet> {
               const SizedBox(height: 4),
               Text(
                 'Override what gets spoken. Leave blank to use the label.',
-                style: TextStyle(
-                    fontSize: 12, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
               ),
               const SizedBox(height: 8),
               TextField(

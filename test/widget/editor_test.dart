@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sprout_aac/main.dart';
 import 'package:sprout_aac/models/database.dart';
@@ -16,6 +17,7 @@ import 'package:sprout_aac/widgets/grid/communication_grid.dart' show SymbolImag
 import 'package:sprout_aac/screens/editor/cell_editor_sheet.dart';
 import 'package:sprout_aac/screens/editor/editor_screen.dart';
 import 'package:sprout_aac/services/symbol_service.dart';
+import 'package:sprout_aac/widgets/symbol/symbol_picker.dart';
 
 import '../helpers/test_helpers.dart';
 
@@ -163,6 +165,101 @@ void main() {
           ),
         );
 
+    // ── Changing the picture ──────────────────────────────────────────────
+    Finder searchField() => find.descendant(
+        of: find.byType(SymbolPicker), matching: find.byType(TextField));
+
+    Future<BoardCell> existing({String? photo}) async {
+      await db.upsertCell(BoardCellsCompanion.insert(
+            boardId: board.id,
+            rowIndex: 0,
+            colIndex: 0,
+            label: 'more',
+            customImagePath: Value(photo),
+          ));
+      return (await db.getCellsForBoard(board.id)).first;
+    }
+
+    Future<void> pickPizza(WidgetTester tester) async {
+      when(() => symbols.search('pizza')).thenAnswer((_) async => const [
+            AacSymbol(
+                id: '55',
+                label: 'pizza',
+                imageUrl: 'https://static.arasaac.org/pictograms/55/55_500.png',
+                source: 'arasaac'),
+          ]);
+      // "Find a picture" or "Change picture", depending on the button
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pump();
+      await tester.enterText(searchField(), 'pizza');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('pizza').last);
+      await tester.pump();
+    }
+
+    testWidgets('an existing button shows its picture first, search closed',
+        (tester) async {
+      final cell = await existing();
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      expect(find.byKey(const Key('current-picture')), findsOneWidget);
+      expect(find.byType(SymbolPicker), findsNothing);
+      expect(find.text('Find a picture'), findsOneWidget);
+    });
+
+    testWidgets('picking a new picture changes the word too, and saves',
+        (tester) async {
+      final cell = await existing();
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      await pickPizza(tester);
+
+      expect(find.byType(SymbolPicker), findsNothing, reason: 'search closes');
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('label-field')))
+              .controller!
+              .text,
+          'pizza');
+      expect(find.text('Change picture'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      final saved = (await db.getCellsForBoard(board.id)).single;
+      expect((saved.label, saved.symbolId), ('pizza', '55'));
+    });
+
+    testWidgets('a word typed here stays when the picture changes',
+        (tester) async {
+      final cell = await existing();
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      await tester.enterText(find.byKey(const Key('label-field')), 'my snack');
+      await tester.pump();
+      await pickPizza(tester);
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('label-field')))
+              .controller!
+              .text,
+          'my snack');
+    });
+
+    testWidgets("a new picture replaces the button's own photo",
+        (tester) async {
+      final cell = await existing(photo: '/nowhere/photo.jpg');
+      await tester.pumpWidget(wrapSheet(cell: cell));
+      await tester.pump();
+      await pickPizza(tester);
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pump();
+      final saved = (await db.getCellsForBoard(board.id)).single;
+      expect(saved.customImagePath, isNull);
+      expect(saved.symbolId, '55');
+    });
+
     testWidgets('shows New Cell title and Add Cell button for null cell',
         (tester) async {
       await tester.pumpWidget(wrapSheet());
@@ -207,7 +304,7 @@ void main() {
       await tester.pumpWidget(wrapSheet());
       await tester.pump();
 
-      await tester.enterText(find.byType(TextField).first, 'help');
+      await tester.enterText(find.byKey(const Key('label-field')), 'help');
       // The 'Add Cell' button may be below the 800×600 test viewport due to the
       // tall ScrollView content — scroll to it before tapping.
       await tester.ensureVisible(find.text('Add Cell'));
@@ -318,7 +415,7 @@ void main() {
       await tester.pump();
 
       // Clear the pre-filled label and type a new one
-      await tester.enterText(find.byType(TextField).first, 'less');
+      await tester.enterText(find.byKey(const Key('label-field')), 'less');
       await tester.ensureVisible(find.text('Save Changes'));
       await tester.pump();
       await tester.tap(find.text('Save Changes'));
@@ -343,7 +440,7 @@ void main() {
       await tester.pump();
 
       // 'Remove' button appears next to the symbol preview image
-      expect(find.text('Remove'), findsOneWidget);
+      expect(find.text('Remove picture'), findsOneWidget);
     });
 
     testWidgets('tapping Remove clears the symbol URL', (tester) async {
@@ -359,11 +456,11 @@ void main() {
       await tester.pumpWidget(wrapSheet(cell: cell));
       await tester.pump();
 
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Remove picture'));
       await tester.pump();
 
       // Symbol preview section should be gone (no Remove button)
-      expect(find.text('Remove'), findsNothing);
+      expect(find.text('Remove picture'), findsNothing);
     });
 
     testWidgets('tapping a color circle changes the background color',

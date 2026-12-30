@@ -124,6 +124,12 @@ void main() {
       await holdAndDrag(t, slot(1, 0), slot(2, 2));
       expect(await layout(t), {'0,0': 'want', '0,1': 'go', '2,2': 'eat'});
       expect(find.text('Moved “eat”'), findsOneWidget);
+
+      // The message (with its Undo) goes away on its own
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('Moved “eat”'), findsNothing);
       await close(t);
     });
 

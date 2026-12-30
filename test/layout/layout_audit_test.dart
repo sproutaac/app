@@ -216,7 +216,7 @@ void main() {
       for (final kb in [0.0, landscape ? 200.0 : 300.0]) {
         testWidgets('$tag: cell editor sheet kb=$kb', (t) async {
           final original = FlutterError.onError;
-          await setView(t, keyboard: kb);
+          await setView(t);
           final db = makeTestDb();
           final sym = MockSymbolService();
           stubSymbolService(sym);
@@ -263,8 +263,13 @@ void main() {
           ));
           await t.tap(find.text('open'));
           await t.pumpAndSettle();
-          // Is the label field visible above the keyboard?
-          final field = find.byType(TextField).first;
+          // As on a device: tap the label field, then the keyboard comes up.
+          // Is the field scrolled into view above it?
+          final field = find.byKey(const Key('label-field'));
+          await t.tap(field);
+          await t.pump();
+          t.view.viewInsets = FakeViewPadding(bottom: kb);
+          await t.pumpAndSettle();
           final r = t.getRect(field);
           final visibleBottom = size.height - kb;
           note(

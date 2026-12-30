@@ -333,6 +333,10 @@ class _EditableGridState extends State<_EditableGrid> {
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(SnackBar(
       content: Text(message),
+      // With an action, Flutter keeps a SnackBar up until it's dismissed;
+      // this one goes after a few seconds
+      persist: false,
+      duration: const Duration(seconds: 5),
       action: undo == null
           ? null
           : SnackBarAction(label: 'Undo', onPressed: () => undo()),
