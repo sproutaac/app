@@ -25,6 +25,7 @@ import 'package:sprout_aac/models/pending_favorites.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sprout_aac/onboarding/onboarding.dart';
+import 'package:sprout_aac/screens/communication/communication_screen.dart';
 
 import '../helpers/test_helpers.dart';
 
@@ -520,7 +521,7 @@ void main() {
       expect(find.text('Open the board'), findsOneWidget);
     });
 
-    testWidgets('opened from the home screen, the done button goes back (#53)',
+    testWidgets('Open the board opens the new board (#53)',
         (tester) async {
       final db = makeTestDb();
       final symbols = MockSymbolService();
@@ -541,8 +542,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       await tester.tap(find.text('Open the board'));
-      await tester.pump();
-      expect(finished, 1);
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+            () => Future.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final board = tester.widget<CommunicationScreen>(
+          find.byType(CommunicationScreen));
+      expect(board.profile.name, 'My Child');
+      expect(finished, 0, reason: 'the board replaces setup');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
     });
 
     testWidgets("shows child name in completion message", (tester) async {
@@ -650,31 +660,6 @@ void main() {
           ]);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
-    });
-
-    testWidgets('tapping Open the board button does not throw', (tester) async {
-      final db = makeTestDb();
-      final symbols = MockSymbolService();
-      stubSymbolService(symbols);
-      final tts = MockTtsService();
-      stubTtsService(tts);
-
-      addTearDown(db.close);
-
-      await tester.pumpWidget(ProviderScope(
-        overrides: allOverrides(db: db, symbols: symbols, tts: tts),
-        child: const MaterialApp(home: Scaffold(body: StepDone())),
-      ));
-
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump(Duration.zero);
-      await tester.pump(Duration.zero);
-      await tester.pump(const Duration(milliseconds: 600));
-
-      await tester.tap(find.text('Open the board'));
-      await tester.pump();
-      // ref.invalidate triggers provider refresh — no throw = pass
     });
   });
 }

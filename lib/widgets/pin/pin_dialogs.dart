@@ -88,12 +88,16 @@ class SetPinDialog extends StatefulWidget {
         "Choose a 4-digit PIN so children can't accidentally edit the board.",
     this.action = 'Set PIN',
     this.pinLabel = 'PIN',
+    this.isCurrent,
   });
 
   final String title;
   final String message;
   final String action;
   final String pinLabel;
+
+  /// Changing a PIN: true if this is the PIN already set, which is refused
+  final Future<bool> Function(String pin)? isCurrent;
 
   @override
   State<SetPinDialog> createState() => _SetPinDialogState();
@@ -111,13 +115,21 @@ class _SetPinDialogState extends State<SetPinDialog> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final problem = pinProblem(_pin1.text, _pin2.text);
     if (problem != null) {
       setState(() => _error = problem);
       return;
     }
-    Navigator.pop(context, _pin1.text.trim());
+    final pin = _pin1.text.trim();
+    if (widget.isCurrent != null && await widget.isCurrent!(pin)) {
+      if (!mounted) return;
+      _pin1.clear();
+      _pin2.clear();
+      setState(() => _error = 'That is already the PIN. Choose a new one.');
+      return;
+    }
+    if (mounted) Navigator.pop(context, pin);
   }
 
   @override

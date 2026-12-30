@@ -163,6 +163,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.text('Change PIN for Alex'));
     await t.pump(const Duration(milliseconds: 300));
+    // Not the PIN it already has
+    await t.enterText(find.byKey(const Key('pin-field')), '1111');
+    await t.enterText(find.byKey(const Key('pin-confirm-field')), '1111');
+    await t.tap(find.widgetWithText(ElevatedButton, 'Change PIN'));
+    await settle(t);
+    expect(find.text('That is already the PIN. Choose a new one.'),
+        findsOneWidget);
+
     await t.enterText(find.byKey(const Key('pin-field')), '4444');
     await t.enterText(find.byKey(const Key('pin-confirm-field')), '4445');
     await t.tap(find.widgetWithText(ElevatedButton, 'Change PIN'));

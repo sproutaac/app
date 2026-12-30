@@ -102,6 +102,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   /// Change PIN (#52): Edit Mode is already unlocked, so just the new one
   Future<void> _changePin() async {
     final name = widget.profile.name;
+    final pins = ref.read(pinStoreProvider);
     final pin = await showDialog<String>(
       context: context,
       builder: (_) => SetPinDialog(
@@ -109,10 +110,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         message: "The new 4-digit PIN opens Edit Mode for $name's board.",
         action: 'Change PIN',
         pinLabel: 'New PIN',
+        isCurrent: (pin) => pins.verify(widget.profile.id, pin),
       ),
     );
     if (pin == null || !mounted) return;
-    await ref.read(pinStoreProvider).setPin(widget.profile.id, pin);
+    await pins.setPin(widget.profile.id, pin);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();

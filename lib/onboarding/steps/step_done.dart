@@ -10,6 +10,7 @@ import '../../main.dart';
 import '../../models/database.dart';
 import '../../models/pending_favorites.dart';
 import '../../services/contrast.dart';
+import '../../screens/communication/communication_screen.dart';
 import '../../services/pin_store.dart';
 import '../../widgets/profile/profile_photo.dart';
 import '../../services/symbol_service.dart';
@@ -45,25 +46,54 @@ class _StepDoneState extends ConsumerState<StepDone>
         curve: const Interval(0.3, 1.0, curve: Curves.easeIn));
 
     _controller.forward();
-    _completeOnboarding();
+    _created = _completeOnboarding();
   }
 
-  Future<void> _completeOnboarding() async {
+  /// The new profile, once it's made (null if making it failed)
+  late final Future<int?> _created;
+
+  /// "Open the board" opens the new board (#53), on first run and from the
+  /// home screen; back from it goes to the profiles
+  Future<void> _openBoard() async {
+    final id = await _created;
+    final profile =
+        id == null ? null : await ref.read(dbProvider).watchProfile(id).first;
+    if (!mounted) return;
+    final board = profile == null
+        ? null
+        : MaterialPageRoute<void>(
+            builder: (_) => CommunicationScreen(profile: profile));
+    if (widget.onFinished != null) {
+      // Opened from the home screen: the board takes setup's place
+      board == null
+          ? widget.onFinished!()
+          : Navigator.of(context).pushReplacement(board);
+      return;
+    }
+    if (board != null) Navigator.of(context).push(board);
+    // Force OnboardingGate to re-read SharedPreferences (now true) so the
+    // profiles are under the board.
+    ref.invalidate(onboardingCompleteProvider);
+  }
+
+  Future<int?> _completeOnboarding() async {
     // Let the animation play first
     await Future.delayed(const Duration(milliseconds: 200));
 
     // Create the profile and board from onboarding state before marking complete.
     // Wrapped in try/catch so a DB error never blocks the user from proceeding.
+    int? id;
     try {
-      await _createFromOnboarding();
+      id = await _createFromOnboarding();
     } catch (_) {
       // Silently fail — user can create a profile manually from the home screen
     }
 
     await ref.read(onboardingProvider.notifier).complete();
+    return id;
   }
 
-  Future<void> _createFromOnboarding() async {
+  Future<int> _createFromOnboarding() async {
     final state = ref.read(onboardingProvider);
     final db = ref.read(dbProvider);
 
@@ -113,6 +143,7 @@ class _StepDoneState extends ConsumerState<StepDone>
     if (template != null) {
       await _insertCellsFromTemplate(db, boardId, template);
     }
+    return profileId;
   }
 
   Future<void> _insertCellsFromTemplate(
@@ -254,15 +285,7 @@ class _StepDoneState extends ConsumerState<StepDone>
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: () {
-                        if (widget.onFinished != null) {
-                          widget.onFinished!();
-                          return;
-                        }
-                        // Force OnboardingGate to re-read SharedPreferences
-                        // (now true) so it swaps to ProfileSelectionScreen.
-                        ref.invalidate(onboardingCompleteProvider);
-                      },
+                      onPressed: _openBoard,
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFF0F5C2E),
