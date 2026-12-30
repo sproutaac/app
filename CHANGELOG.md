@@ -16,6 +16,7 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 
 ### Changed
 - **Fits phones and tablets.** Checked on 9 device sizes; onboarding scrolls on short screens, phones stay upright so buttons stay at least 60 pt, and tablets turn freely ([#16](https://github.com/sproutaac/app/issues/16))
+- **Changing a button's picture comes first in Edit Cell**: the current picture, big, with Change picture. Picking a new symbol changes the word to match unless you typed one, and saving confirms it ([#47](https://github.com/sproutaac/app/issues/47))
 - **Edit Mode opens faster** and shows each button's own photo, using the symbols the board already saved ([#43](https://github.com/sproutaac/app/issues/43))
 
 ### Fixed
