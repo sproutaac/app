@@ -60,6 +60,9 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 - [x] Move and swap buttons ([#45](https://github.com/sproutaac/app/issues/45)): in Edit Mode, drag a button onto another to swap them or onto an empty spot to move it (press and hold first on touch screens), or tap "Move or swap" in its editor and then tap the new spot. Every change can be undone. Buttons still never move unless a caregiver moves them.
 - [x] Changing a button's picture, first in Edit Cell ([#47](https://github.com/sproutaac/app/issues/47)): the current picture at a glance with Change picture; a new symbol brings its word along unless one was typed, and replaces the button's own photo. Saving and every move show a short confirmation, with Undo for moves.
 - [x] Add a word ([#48](https://github.com/sproutaac/app/issues/48)): tap an empty spot in Edit Mode, or Add a word in its bar, search, and pick a picture. The button is set up the way setup builds boards: a word from a starter board gets that board's color and spoken text, and any other word gets the Fitzgerald Key color for its ARASAAC word type (people yellow, actions green, describing words purple, things orange, social words pink), with whichever of white or dark text reads better. "Set it up by hand" opens the full form.
+- [x] A PIN for each profile ([#52](https://github.com/sproutaac/app/issues/52)): setup has a "Choose a caregiver PIN" step and the home screen's Create Child Profile dialog asks for one; Edit Mode opens with that profile's PIN and its menu can change it; each profile card's menu deletes the profile after its PIN and a confirmation that offers a backup first. Profiles from before keep the device's earlier PIN until it's changed.
+- [x] Restore from a backup when adding a profile on the home screen ([#50](https://github.com/sproutaac/app/issues/50)).
+- [x] Readable text on every button ([#51](https://github.com/sproutaac/app/issues/51)): each button's text is white or near-black, whichever has more contrast with its color, worked out when it's drawn, so existing boards and the starter boards (which stored white text, 2.5:1 on the green "want") read well too. Setup's template previews show the real colors.
 - [x] Edit Cell saves the chosen color ([#49](https://github.com/sproutaac/app/issues/49)); since v0.1.0 it had saved near-black.
 - [x] Favorites from setup on the board ([#46](https://github.com/sproutaac/app/issues/46)): the favorites picked in setup used to be dropped. Edit Mode now shows them in a row above the board: drag one onto a spot or tap it and then a spot. Replacing a word asks first and keeps the button's spot and color.
 - [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
@@ -71,7 +74,7 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 | Version | Focus | What's in it |
 |---|---|---|
 | [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
-| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and layout | **Local backup and restore**, the word prediction strip, profile photos, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, a phone and tablet layout pass, macOS builds attached to each release automatically |
+| [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and layout | **Local backup and restore**, the word prediction strip, profile photos, a PIN for each profile, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, a phone and tablet layout pass, macOS builds attached to each release automatically |
 | [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
 | [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | iPad and iPhone (TestFlight) and Android (Play testing) test builds, a beta with families and SLPs, accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
@@ -139,11 +142,13 @@ lib/
 │       ├── step_profile.dart        # Name + age range + access method
 │       ├── step_template.dart       # Starter board picker with mini grid preview
 │       ├── step_personalize.dart    # Favorite symbol search
+│       ├── step_pin.dart            # Choose a caregiver PIN
 │       └── step_done.dart           # Creates profile + board + cells in DB
 ├── services/
 │   ├── tts_service.dart             # flutter_tts wrapper, per-child voice settings
 │   ├── pin_store.dart               # Edit Mode PIN as a salted hash
 │   ├── card_style.dart              # A new button's default color (starter boards, word type)
+│   ├── contrast.dart                # White or dark text, whichever reads better
 │   └── symbol_service.dart          # ARASAAC API + local disk cache
 ├── screens/
 │   ├── home/
@@ -202,7 +207,9 @@ genhtml coverage/lcov.info -o coverage/html && open coverage/html/index.html
 - `layout/screenshots_test.dart` — screenshots of every screen at 7 sizes with the app's real fonts; skipped unless `SCREENSHOTS_DIR` is set
 - `orientation_test.dart` — phones locked upright, tablets free, the 600 pt line
 - `migration_test.dart` — real schema version 1 and 2 database files upgraded to version 3: the prediction setting arrives off, favorites arrive empty, and every row is kept
-- `pin_store_test.dart` — the PIN stored only as a salted hash, a v0.1.x PIN moved over once (and never read again), a denied Keychain read leading to a new PIN, letter PINs, and where each platform keeps it
+- `profile_pin_test.dart` — each profile's own PIN: deleting a profile from the home screen (wrong PIN, Cancel, what's removed and kept), Edit Mode opening only with that profile's PIN and changing it, and setup's PIN step
+- `readable_text_test.dart` — readable text on each button color, whatever was stored
+- `pin_store_test.dart` — one PIN per profile, the device's earlier PIN for profiles from before, the PIN stored only as a salted hash, a v0.1.x PIN moved over once (and never read again), a denied Keychain read leading to a new PIN, letter PINs, and where each platform keeps it
 - `card_style_test.dart` — a new button's color: starter-board words, each ARASAAC word type, people by category, and readable text
 - `arrange_board_test.dart` — swapping and moving buttons (nothing else moves, Undo), replacing a word with a favorite (keeps spot and color, drops the old photo and spoken text), and the favorites stored with a profile
 - `backup_service_test.dart` — backup → restore round trips across two databases covering every table (ids, cell positions, navigation links, photos), Add mode id remapping, rejected files (not a zip, wrong format, newer version, damaged, paths outside `images/`), a failed restore changing nothing, and the OBF copy

@@ -13,6 +13,8 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 - **Move and swap buttons in Edit Mode.** Drag a button onto another to swap them, or onto an empty spot to move it (press and hold first on touch screens). Or tap "Move or swap" in the button's editor, then tap where it should go. Undo is one tap away. Buttons still never move unless a caregiver moves them ([#45](https://github.com/sproutaac/app/issues/45))
 - **Favorites from setup reach the board.** The up-to-3 favorites picked during setup used to be dropped; now Edit Mode shows them above the board. Drag one onto the button it should replace or an empty spot, or tap it and then a spot. Replacing a word asks first ([#46](https://github.com/sproutaac/app/issues/46))
 - **Add a word in two taps.** In Edit Mode, tap an empty spot (or Add a word in the bar), search, and pick a picture: the button is made with the right color for its kind of word, the way setup builds boards. Fine-tune it afterward in Edit Cell ([#48](https://github.com/sproutaac/app/issues/48))
+- **A PIN for each profile.** Setup asks the caregiver to choose one before the board is made, Edit Mode's menu can change it, and a profile can be deleted from the home screen with its PIN (after offering a backup) ([#52](https://github.com/sproutaac/app/issues/52))
+- **Restore from a backup when adding a profile** on the home screen, to add a backup's profiles alongside the ones already there ([#50](https://github.com/sproutaac/app/issues/50))
 - **macOS builds attached to every release automatically** ([#20](https://github.com/sproutaac/app/issues/20))
 
 ### Changed
@@ -23,11 +25,12 @@ Free, open-source AAC app for children with autism, cerebral palsy, and developm
 ### Fixed
 - **Edit Mode's buttons fill their squares** instead of showing as thin strips ([#16](https://github.com/sproutaac/app/issues/16))
 - **Long single words fit** instead of breaking mid-word, like "bathroo / m" ([#16](https://github.com/sproutaac/app/issues/16))
+- **Readable text on every button.** The starter boards put white text on light colors (2.5:1 on the green "want"). Each button's text is now white or dark, whichever has more contrast with its color, on existing boards too ([#51](https://github.com/sproutaac/app/issues/51))
 - **Edit Cell saves the color you choose.** Since v0.1.0 every color saved from Edit Cell came out near-black ([#49](https://github.com/sproutaac/app/issues/49))
 - **The Edit Mode PIN takes digits only** ([#42](https://github.com/sproutaac/app/issues/42))
 - **No Keychain password prompt on the Mac** when opening Edit Mode after an update. The PIN is now kept as a salted hash in the app's own storage on macOS, and in secure storage on iPad, iPhone and Android, instead of as plain text ([#44](https://github.com/sproutaac/app/issues/44))
 
-**Upgrading from v0.1.x** keeps everything: the app updates its database in place, and word predictions start off. The Edit Mode PIN moves over too; on the Mac, macOS may ask for your login password one last time when you first open Edit Mode. A PIN with letters from v0.1.x still works.
+**Upgrading from v0.1.x** keeps everything: the app updates its database in place, and word predictions start off. The Edit Mode PIN moves over too, and every profile keeps it until you change it; on the Mac, macOS may ask for your login password one last time when you first open Edit Mode. A PIN with letters from v0.1.x still works.
 
 ## v0.1.1 — Fixes
 
