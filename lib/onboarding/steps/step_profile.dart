@@ -111,7 +111,7 @@ class _StepProfileState extends ConsumerState<StepProfile> {
             ],
           ),
 
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
 
           // ── Age range ─────────────────────────────────────────────────────
           OnboardingLabel("How old is $childFirstName?"),
@@ -128,7 +128,7 @@ class _StepProfileState extends ConsumerState<StepProfile> {
             }).toList(),
           ),
 
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
 
           // ── Access method ─────────────────────────────────────────────────
           OnboardingLabel("How will $childFirstName use the app?"),
@@ -143,18 +143,21 @@ class _StepProfileState extends ConsumerState<StepProfile> {
                 selected: state.accessMethod == AccessMethod.touch,
                 onTap: () => notifier.setAccessMethod(AccessMethod.touch),
               ),
+              // Not built yet (#55): shown so families know they're
+              // coming, but they can't be picked until they work
               ChoiceChipOption(
                 label: 'Switch access',
                 icon: Icons.accessibility_new_outlined,
-                selected: state.accessMethod == AccessMethod.switchAccess,
-                onTap: () =>
-                    notifier.setAccessMethod(AccessMethod.switchAccess),
+                selected: false,
+                comingIn: 'in v0.4',
+                onTap: () {},
               ),
               ChoiceChipOption(
                 label: 'Eye gaze',
                 icon: Icons.visibility_outlined,
-                selected: state.accessMethod == AccessMethod.eyeGaze,
-                onTap: () => notifier.setAccessMethod(AccessMethod.eyeGaze),
+                selected: false,
+                comingIn: 'after v1.0',
+                onTap: () {},
               ),
               ChoiceChipOption(
                 label: "I'll set up later",

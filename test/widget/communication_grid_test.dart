@@ -16,6 +16,10 @@ Widget _wrap({
   required int childId,
   void Function(BoardCell)? onNavigate,
   void Function(BoardCell)? onCellTapped,
+  int columns = 3,
+  int rows = 3,
+  String accessMethod = 'touch',
+  bool scanningEnabled = false,
 }) =>
     ProviderScope(
       overrides: [ttsServiceProvider.overrideWithValue(tts)],
@@ -23,10 +27,13 @@ Widget _wrap({
         home: Scaffold(
           body: CommunicationGrid(
             cells: cells,
-            gridColumns: 3,
-            gridRows: 3,
+            gridColumns: columns,
+            gridRows: rows,
             childId: childId,
             db: db,
+            accessMethod: accessMethod,
+            scanSpeedMs: 100,
+            scanningEnabled: scanningEnabled,
             onNavigate: onNavigate,
             onCellTapped: onCellTapped,
           ),
@@ -220,5 +227,87 @@ void main() {
     await tester.pump();
 
     expect(find.text('hidden'), findsNothing);
+  });
+
+  // ── Switch scanning (#21, #55) ──────────────────────────────────────────
+  // The 2 × 2 board suggested on #21: visible cards at (0,0) and (1,0), a
+  // hidden card at (0,1) and an empty slot at (1,1), as (row, column).
+
+  /// The label of the highlighted button, or null if none is
+  String? highlighted(WidgetTester tester) {
+    final selected = find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.selected == true);
+    if (selected.evaluate().isEmpty) return null;
+    return tester.widget<Semantics>(selected.first).properties.label;
+  }
+
+  Future<void> addScanBoard({bool hideAll = false}) async {
+    await db.upsertCell(BoardCellsCompanion.insert(
+        boardId: boardId, rowIndex: 0, colIndex: 0, label: 'first',
+        isVisible: Value(!hideAll)));
+    await db.upsertCell(BoardCellsCompanion.insert(
+        boardId: boardId, rowIndex: 0, colIndex: 1, label: 'hidden',
+        isVisible: const Value(false)));
+    await db.upsertCell(BoardCellsCompanion.insert(
+        boardId: boardId, rowIndex: 1, colIndex: 0, label: 'second',
+        isVisible: Value(!hideAll)));
+  }
+
+  testWidgets('scan only lands on visible buttons, in reading order (#21)',
+      (tester) async {
+    await addScanBoard();
+    await tester.pumpWidget(_wrap(
+        cells: await loadCells(), db: db, tts: tts, childId: childId,
+        columns: 2, rows: 2,
+        accessMethod: 'switch_single', scanningEnabled: true));
+    await tester.pump();
+
+    final seen = <String?>[highlighted(tester)];
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      seen.add(highlighted(tester));
+    }
+    expect(seen, ['first', 'second', 'first', 'second', 'first', 'second']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a board with nothing visible scans without throwing (#55)',
+      (tester) async {
+    await addScanBoard(hideAll: true);
+    await tester.pumpWidget(_wrap(
+        cells: await loadCells(), db: db, tts: tts, childId: childId,
+        columns: 2, rows: 2,
+        accessMethod: 'switch_single', scanningEnabled: true));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(highlighted(tester), isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an empty board scans without throwing (#55)', (tester) async {
+    await tester.pumpWidget(_wrap(
+        cells: const [], db: db, tts: tts, childId: childId,
+        columns: 2, rows: 2,
+        accessMethod: 'switch_single', scanningEnabled: true));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a switch profile does not scan until switches work (#55)',
+      (tester) async {
+    await addScanBoard();
+    await tester.pumpWidget(_wrap(
+        cells: await loadCells(), db: db, tts: tts, childId: childId,
+        columns: 2, rows: 2, accessMethod: 'switch_single'));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(highlighted(tester), isNull);
+    }
+    await tester.pumpWidget(const SizedBox());
   });
 }

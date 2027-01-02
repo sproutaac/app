@@ -2,6 +2,14 @@
 
 What changed in each release of Sprout AAC. The release workflow publishes a version's section as its GitHub release notes, so every release needs one before it's tagged. Each section starts with `## vX.Y.Z — Title`; the title becomes the release name.
 
+## v0.3.0 — Sharing (in development)
+
+In active development. This section grows as work lands; its title is final when the release is tagged.
+
+### Fixed
+- **Setup no longer offers input methods that don't work yet.** Switch access (coming in v0.4) and eye gaze (after v1.0) are shown greyed out, and tapping one says when it's coming. Profiles that picked switch access in an earlier version use touch until switches can select, instead of a moving highlight nothing could select ([#55](https://github.com/sproutaac/app/issues/55))
+- The scanning groundwork for v0.4 now steps only through buttons the child can see, in reading order, and can't break on a board with no buttons. Thanks to codeman101 for the report on [#21](https://github.com/sproutaac/app/issues/21) ([#55](https://github.com/sproutaac/app/issues/55))
+
 ## v0.2.0 — Backup, predictions and easier editing
 
 Free, open-source AAC app for children with autism, cerebral palsy, and developmental delays. This release runs on macOS; iPad, iPhone and Android test builds come with v1.0.

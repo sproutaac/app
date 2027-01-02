@@ -169,16 +169,62 @@ class ChoiceChipOption extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// When set (e.g. 'in v0.4'), the option isn't built yet: it's shown
+  /// greyed, can't be picked, and a tap says when it's coming (#55)
+  final String? comingIn;
+
   const ChoiceChipOption({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
     this.icon,
+    this.comingIn,
   });
 
   @override
   Widget build(BuildContext context) {
+    final coming = comingIn;
+    if (coming != null) {
+      // Same size as the other options, so the row doesn't reflow; a tap
+      // says when it's coming
+      return Semantics(
+        label: '$label, coming $coming',
+        button: true,
+        enabled: false,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: () {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            messenger?.hideCurrentSnackBar();
+            messenger?.showSnackBar(SnackBar(
+              content: Text(
+                  '$label is coming $coming. Sprout works by touch for now.'),
+            ));
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4F2EE),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.grey.shade300, width: 1.5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: Colors.grey.shade400),
+                  const SizedBox(width: 6),
+                ],
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 14, color: Colors.grey.shade500)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(

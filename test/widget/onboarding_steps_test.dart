@@ -227,17 +227,33 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('tapping Switch access chip calls setAccessMethod',
+    // #55: switch access and eye gaze aren't built yet, so setup shows them
+    // as coming and they can't be picked
+    testWidgets('Switch access and Eye gaze are marked as coming (#55)',
         (tester) async {
       await pumpProfile(tester);
-      await tester.tap(find.text('Switch access')); // fires onTap lines 124-125
+      expect(find.bySemanticsLabel('Switch access, coming in v0.4'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Eye gaze, coming after v1.0'),
+          findsOneWidget);
+      await tester.tap(find.text('Switch access'));
       await tester.pump();
+      expect(
+          find.text(
+              'Switch access is coming in v0.4. Sprout works by touch for now.'),
+          findsOneWidget);
     });
 
-    testWidgets('tapping Eye gaze chip calls setAccessMethod', (tester) async {
+    testWidgets('tapping Switch access or Eye gaze picks nothing (#55)',
+        (tester) async {
       await pumpProfile(tester);
-      await tester.tap(find.text('Eye gaze')); // fires onTap line 131
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(StepProfile)));
+      await tester.tap(find.text('Switch access'));
       await tester.pump();
+      await tester.tap(find.text('Eye gaze'));
+      await tester.pump();
+      expect(container.read(onboardingProvider).accessMethod, isNull);
     });
 
     testWidgets("tapping I'll set up later chip calls setAccessMethod",

@@ -70,7 +70,7 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 - [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
 
 ### v0.3 — in active development
-- [ ] Switch access from setup is usable or clearly marked as coming, and an empty board can't break scanning ([#55](https://github.com/sproutaac/app/issues/55))
+- [x] Switch access and eye gaze in setup are marked as coming instead of half-working, and scanning skips hidden buttons and can't break on an empty board ([#55](https://github.com/sproutaac/app/issues/55))
 - [ ] Open Board Format (OBF) import and export ([#7](https://github.com/sproutaac/app/issues/7))
 - [ ] Board sharing by share code ([#8](https://github.com/sproutaac/app/issues/8))
 - [ ] SLP → family board push ([#9](https://github.com/sproutaac/app/issues/9))

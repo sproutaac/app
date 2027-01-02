@@ -5,10 +5,11 @@
 //   • Large, high-contrast tap targets (minimum 60x60dp)
 //   • No editing affordances visible in communication mode
 //   • Motor planning: cells never move
-//   • Switch scanning support built in
+//   • Switch scanning scaffolding (off until switch input lands in #21)
 //   • Immediate audio feedback on every tap
 // ============================================================
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -27,6 +28,11 @@ class CommunicationGrid extends ConsumerStatefulWidget {
   final int childId;
   final String accessMethod; // 'touch' | 'switch_single' | 'switch_dual'
   final int scanSpeedMs;
+
+  /// Whether a switch profile scans. Off until switches can select (#21):
+  /// a moving highlight nothing can select only confuses (#55). Tests turn
+  /// it on to check the scan order.
+  final bool scanningEnabled;
   final AppDatabase db;
   final void Function(BoardCell cell)? onNavigate;
   final void Function(BoardCell cell)? onCellTapped;
@@ -40,6 +46,7 @@ class CommunicationGrid extends ConsumerStatefulWidget {
     required this.db,
     this.accessMethod = 'touch',
     this.scanSpeedMs = 1500,
+    this.scanningEnabled = false,
     this.onNavigate,
     this.onCellTapped,
   });
@@ -52,11 +59,23 @@ class _CommunicationGridState extends ConsumerState<CommunicationGrid> {
   // For switch scanning
   int _scanIndex = 0;
   bool _isScanning = false;
+  Timer? _scanTimer;
+
+  bool get _scans => widget.scanningEnabled && widget.accessMethod != 'touch';
+
+  /// What the scan steps through: only buttons the child can see, in
+  /// reading order (hidden ones used to get an invisible turn, #21)
+  List<BoardCell> get _scanOrder => widget.cells
+      .where((c) => c.isVisible)
+      .toList()
+    ..sort((a, b) => a.rowIndex != b.rowIndex
+        ? a.rowIndex.compareTo(b.rowIndex)
+        : a.colIndex.compareTo(b.colIndex));
 
   @override
   void initState() {
     super.initState();
-    if (widget.accessMethod != 'touch') {
+    if (_scans) {
       _startScanning();
     }
   }
@@ -68,11 +87,14 @@ class _CommunicationGridState extends ConsumerState<CommunicationGrid> {
 
   void _advanceScan() {
     if (!_isScanning || !mounted) return;
-    Future.delayed(Duration(milliseconds: widget.scanSpeedMs), () {
-      if (!mounted) return;
-      setState(() {
-        _scanIndex = (_scanIndex + 1) % widget.cells.length;
-      });
+    _scanTimer?.cancel();
+    _scanTimer = Timer(Duration(milliseconds: widget.scanSpeedMs), () {
+      if (!mounted || !_isScanning) return;
+      final count = _scanOrder.length;
+      // Nothing to scan (no visible buttons): wait, don't divide by zero (#55)
+      if (count > 0) {
+        setState(() => _scanIndex = (_scanIndex + 1) % count);
+      }
       _advanceScan();
     });
   }
@@ -145,9 +167,10 @@ class _CommunicationGridState extends ConsumerState<CommunicationGrid> {
             return const SizedBox.shrink();
           }
 
-          final isScanned = widget.accessMethod != 'touch' &&
-              _scanIndex < widget.cells.length &&
-              widget.cells[_scanIndex].id == cell.id;
+          final order = _scanOrder;
+          final isScanned = _scans &&
+              order.isNotEmpty &&
+              order[_scanIndex % order.length].id == cell.id;
 
           return _CommunicationCell(
             cell: cell,
@@ -162,6 +185,7 @@ class _CommunicationGridState extends ConsumerState<CommunicationGrid> {
   @override
   void dispose() {
     _isScanning = false;
+    _scanTimer?.cancel();
     super.dispose();
   }
 }
@@ -224,6 +248,7 @@ class _CommunicationCellState extends State<_CommunicationCell>
         child: Semantics(
           label: widget.cell.label,
           button: true,
+          selected: widget.isScanned,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             decoration: BoxDecoration(
