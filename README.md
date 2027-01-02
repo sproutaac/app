@@ -168,7 +168,7 @@ lib/
 │       └── cell_editor_sheet.dart         # Add/edit/delete a single cell
 └── widgets/
     ├── grid/
-    │   └── communication_grid.dart  # AAC grid, switch scanning, tap animation
+    │   └── communication_grid.dart  # AAC grid, tap animation, switch scanning (off until v0.4)
     └── symbol/
         └── symbol_picker.dart       # Reusable symbol search widget (onboarding + editor)
 assets/
@@ -182,7 +182,7 @@ assets/
 
 ## Testing
 
-**206 tests · all passing · 89% line coverage** (excluding generated code)
+**369 tests · all passing · 93% line coverage** (excluding generated code)
 
 Run the full suite:
 
