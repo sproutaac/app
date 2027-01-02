@@ -17,7 +17,7 @@
 
 Sprout exists because no child should be without a voice due to cost. Every feature is free. Always.
 
-> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.2.0 macOS build](https://github.com/sproutaac/app/releases/tag/v0.2.0) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. iPad, iPhone and Android test builds and the App Store and Google Play launch come in v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
+> **Status: pre-release — not yet on the App Store or Google Play.** We're building in public. An unsigned [v0.2.0 macOS build](https://github.com/sproutaac/app/releases/tag/v0.2.0) is available for developers and SLPs comfortable testing unfinished software; iOS can be built from source. v0.3 (sharing boards in the Open Board Format) is in active development. iPad, iPhone and Android test builds and the App Store and Google Play launch come in v1.0 (see the [roadmap](#roadmap)). [Join the waitlist](https://sproutaac.org) to hear when the app-store release is ready.
 
 ---
 
@@ -69,6 +69,12 @@ Sprout is permanently free, open-source, and built with the AAC community — no
 - [x] Favorites from setup on the board ([#46](https://github.com/sproutaac/app/issues/46)): the favorites picked in setup used to be dropped. Edit Mode now shows them in a row above the board: drag one onto a spot or tap it and then a spot. Replacing a word asks first and keeps the button's spot and color.
 - [x] Word prediction strip ([#19](https://github.com/sproutaac/app/issues/19)): a row of large suggested next words between the sentence bar and the board, from the on-device word-pair model. Tapping one says it the way its button would and adds it to the sentence. Off by default; caregivers turn it on per child in Edit Mode's menu. While on, it always keeps the same height, so board buttons never move. The model learns only from spoken words and suggestions (not backspace, clear or navigation), and clear starts a new sentence.
 
+### v0.3 — in active development
+- [ ] Switch access from setup is usable or clearly marked as coming, and an empty board can't break scanning ([#55](https://github.com/sproutaac/app/issues/55))
+- [ ] Open Board Format (OBF) import and export ([#7](https://github.com/sproutaac/app/issues/7))
+- [ ] Board sharing by share code ([#8](https://github.com/sproutaac/app/issues/8))
+- [ ] SLP → family board push ([#9](https://github.com/sproutaac/app/issues/9))
+
 ## Roadmap
 
 Each version is a [milestone](https://github.com/sproutaac/app/milestones) with its issues. The same plan is on [sproutaac.org](https://sproutaac.org/#roadmap).
@@ -77,7 +83,7 @@ Each version is a [milestone](https://github.com/sproutaac/app/milestones) with 
 |---|---|---|
 | [v0.1.1](https://github.com/sproutaac/app/milestone/1) | Fixes (released Dec 10, 2026) | Symbol search, Growing Voice colors, the macOS app name, real screenshots for the site, Open the board after setup, the macOS editor PIN, landscape boards, no doubled "I", prediction strip held for v0.2 |
 | [v0.2.0](https://github.com/sproutaac/app/milestone/2) | Backup, predictions and easier editing (released Dec 29, 2026) | **Local backup and restore**, the word prediction strip, profile photos, a PIN for each profile, adding a word in two taps, moving and swapping buttons in Edit Mode, setup's favorites on the board, readable text on every button, a warmer look, a phone and tablet layout pass, macOS builds attached to each release automatically |
-| [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing | OBF import/export, board sharing by share code, SLP → family board push |
+| [v0.3.0](https://github.com/sproutaac/app/milestone/3) | Sharing (in active development) | OBF import/export, board sharing by share code, SLP → family board push, switch-access fixes from setup |
 | [v0.4.0](https://github.com/sproutaac/app/milestone/4) | Access | Switch scanning (single and dual), 42- and 84-cell grids, **Spanish** (interface, boards, voices, symbol search) |
 | [v1.0.0](https://github.com/sproutaac/app/milestone/5) | App Store and Google Play | iPad and iPhone (TestFlight) and Android (Play testing) test builds, a beta with families and SLPs, accessibility and security/privacy audits, SLP-reviewed starter boards, store listings, launch |
 | After v1.0 | Community | Eye gaze, optional end-to-end encrypted cloud backup, therapist dashboard, community board library |
